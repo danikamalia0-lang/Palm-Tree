@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+:root {
+  --bg-outer: #eef0f3;
+  --win-bg: #f8f9fa;
+  --card: #ffffff;
+  --border: #e2e6ec;
+  --border-strong: #cbd2dc;
+  --text: #18181b;
+  --muted: #64748b;
+  --muted-light: #94a3b8;
+  --accent: #ec6a18;
+  --accent-hover: #d45c10;
+  --accent-soft: #fff3ea;
+  --accent-border: #f7c7a5;
+  --ok: #15803d;
+  --ok-soft: #dcfce7;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --err: #b91c1c;
+  --err-soft: #fee2e2;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--bg-outer);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Enscape-inspired orange range slider */
+input[type="range"].nexa-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--pct, 50%),
+    #dde2e9 var(--pct, 50%),
+    #dde2e9 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].nexa-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type="range"].nexa-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type="range"].nexa-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+input[type="range"].nexa-slider:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: #dde2e9;
+}
+
+input[type="checkbox"].nexa-chk {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  margin: 0;
+}
+
+input[type="color"].nexa-swatch {
+  width: 30px;
+  height: 26px;
+  padding: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+/* Clean custom scrollbars inside studio panes */
+.nexa-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.nexa-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nexa-scroll::-webkit-scrollbar-thumb {
+  background: #cbd2dc;
+  border-radius: 999px;
+}
+
+.nexa-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@keyframes nexa-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nexa-toast-anim {
+  animation: nexa-fade-up 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexa-toast-anim,
+  input[type="range"].nexa-slider::-webkit-slider-thumb {
+    animation: none;
+    transition: none;
+  }
+}

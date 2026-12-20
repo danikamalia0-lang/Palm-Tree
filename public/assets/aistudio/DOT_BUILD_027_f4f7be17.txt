@@ -1,0 +1,9 @@
+NEXA-R90-RC6-FIX1-PATCH-BUILD-027 — SELESAI, BUILD ONLY
+
+Lokasi EXE yang dilaporkan Dot
+C:\Users\USER\Downloads\NEXA_R90_RC6_FIX1_PATCH_BUILD_027\build_022\build-94416eb3\output\NEXA_Render_Setup.exe
+
+SHA-256 yang dilaporkan
+eadab01eb02f6bd0d2847bcc4d8b82b6633f2cba1be36de4c5da3b47ad42fb74
+
+Bukti asli ada di evidence_asli/NEXA_015_R90_RC6_FIX1_PATCH_BUILD_027_EVIDENCE.zip. Tes Ruby dan Python Windows lulus. Installer, SketchUp native dan OptiX NOT_RUN dalam task build. Beta HOLD.

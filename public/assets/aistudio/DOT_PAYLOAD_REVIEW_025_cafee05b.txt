@@ -1,0 +1,7 @@
+NEXA-R90-RC6-FIX1-PAYLOAD-REVIEW-025 — SELESAI, STAGING ONLY
+
+Dot melaporkan EXE 024 diekstrak pasif dengan innounp dan 8.419 file cocok dengan manifest. Hash EXE dilaporkan tetap 8c76cc2ef6ad808bd8539337eb5ccaa9cb8fb19e4e402898c636c065dbae2084.
+
+Staging tanpa empat launcher debug terdiri atas 8.415 file. Python/Pillow/Tcl dan Blender/bpy/NumPy dilaporkan lulus smoke. Komponen idle_test dan numpy.testing tetap ada. EXE 024 belum diubah, tidak ada compile atau instalasi baru.
+
+Evidence asli ada di evidence_asli/NEXA_015_R90_RC6_FIX1_PAYLOAD_REVIEW_025_EVIDENCE.zip. Ringkasan review ada di NEXA_REVIEW_PAYLOAD_025.md.

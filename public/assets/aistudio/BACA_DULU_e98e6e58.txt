@@ -1,0 +1,9 @@
+NEXA Render — Paket pindah chat setelah build 027
+
+Untuk Princess
+Unggah ZIP handover ini ke chat baru dan tulis “Lanjutkan NEXA dari handover ini.”
+
+Untuk asisten di chat baru
+Baca NEXA_HANDOVER_R90_RC6_FIX1_027.md dan NEXA_REVIEW_BUILD_027.md. Ekstrak ZIP dalam folder paket bila perlu.
+
+EXE 027 sudah dilaporkan dibuat dan tersedia di laptop build. Ruby dan Python Windows lulus. EXE tidak ada dalam handover ini. Pengujian SketchUp native dan OptiX belum dilaporkan.

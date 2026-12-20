@@ -1,0 +1,80 @@
+EVIDENCE_SHA_OK 8 / 8
+SOURCE_ZIP_SHA_OK 116 / 116
+OVERLAYS_MATCH 13 / 13
+BRIDGE_RAW_MISMATCH 1 ['nexa_cpu_r66/scene_batch.rb']
+NORM_CRLF_MATCH nexa_cpu_r66/scene_batch.rb True
+RUNTIME_ENTRIES 8339 UNCHANGED_FROM_022 True
+CATEGORY debug 29
+  runtime/blender/5.3/python/lib/site-packages/Cython/Compiler/DebugFlags.py
+  runtime/blender/5.3/python/lib/site-packages/Cython/Debugger/Cygdb.py
+  runtime/blender/5.3/python/lib/site-packages/Cython/Debugger/DebugWriter.py
+  runtime/blender/5.3/python/lib/site-packages/Cython/Debugger/__init__.py
+  runtime/blender/5.3/python/lib/site-packages/Cython/Debugger/libcython.py
+  runtime/blender/5.3/python/lib/site-packages/Cython/Debugger/libpython.py
+  runtime/blender/5.3/python/lib/site-packages/Cython/Debugging.py
+  runtime/blender/5.3/python/lib/site-packages/pip/_internal/commands/debug.py
+  runtime/blender/5.3/python/lib/site-packages/setuptools/_distutils/debug.py
+  runtime/blender/5.3/scripts/addons_core/io_scene_gltf2/io/com/debug.py
+  runtime/blender/blender.crt/api-ms-win-core-debug-l1-1-0.dll
+  runtime/blender/blender_debug_cycles.cmd
+  runtime/blender/blender_debug_gpu.cmd
+  runtime/blender/blender_debug_gpu_glitchworkaround.cmd
+  runtime/blender/blender_debug_log.cmd
+  runtime/python/DLLs/_remote_debugging.pyd
+  runtime/python/Doc/html/howto/remote_debugging.html
+  runtime/python/Doc/html/library/debug.html
+  runtime/python/Lib/idlelib/debugger.py
+  runtime/python/Lib/idlelib/debugger_r.py
+  runtime/python/Lib/idlelib/debugobj.py
+  runtime/python/Lib/idlelib/debugobj_r.py
+  runtime/python/Lib/idlelib/idle_test/test_debugger.py
+  runtime/python/Lib/idlelib/idle_test/test_debugger_r.py
+  runtime/python/Lib/idlelib/idle_test/test_debugobj.py
+CATEGORY test_names 12
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/__init__.py
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/__init__.pyi
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/_private/__init__.py
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/_private/__init__.pyi
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/_private/extbuild.py
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/_private/extbuild.pyi
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/_private/utils.py
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/_private/utils.pyi
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/overrides.py
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/overrides.pyi
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/print_coercion_tables.py
+  runtime/blender/5.3/python/lib/site-packages/numpy/testing/print_coercion_tables.pyi
+CATEGORY pyc 0
+CATEGORY pdb 0
+CATEGORY skp 0
+CATEGORY screenshot 0
+CATEGORY lib 25
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_multiarray_tests.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_multiarray_umath.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_operand_flag_tests.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_rational_tests.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_simd.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_struct_ufunc_tests.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/_umath_tests.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/_core/lib/npymath.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/fft/_pocketfft_umath.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/linalg/_umath_linalg.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/linalg/lapack_lite.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_bounded_integers.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_common.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_generator.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_mt19937.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_pcg64.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_philox.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/_sfc64.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/bit_generator.cp313-win_amd64.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/lib/npyrandom.lib
+  runtime/blender/5.3/python/lib/site-packages/numpy/random/mtrand.cp313-win_amd64.lib
+  runtime/blender/BlendThumb.lib
+  runtime/blender/blender_cpu_check.lib
+  runtime/python/libs/python3.lib
+  runtime/python/libs/python314.lib
+COMPRESSING 8419 UNIQUE 8419 EXPECTED 8419
+COMPILER_MISSING 0 []
+COMPILER_EXTRA 0 []
+DUPLICATES 0 []
+BUILD_NOTES compiler log path comparison does not unpack EXE

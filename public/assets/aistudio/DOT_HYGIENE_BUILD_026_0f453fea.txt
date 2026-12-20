@@ -1,0 +1,9 @@
+NEXA-R90-RC6-FIX1-HYGIENE-BUILD-026 — SELESAI, BUILD ONLY
+
+Lokasi EXE yang dilaporkan Dot
+C:\Users\USER\Downloads\NEXA_R90_RC6_HYGIENE_BUILD_026\build_022\build-aaeb303a\output\NEXA_Render_Setup.exe
+
+SHA-256 yang dilaporkan
+d8a001df3c4755b3ded3eb11a8522b930ee6a50f1f3d6cce9bb3e373d6e05cb4
+
+Bukti asli ada di evidence_asli/NEXA_015_R90_RC6_FIX1_HYGIENE_BUILD_026_EVIDENCE.zip. EXE tidak dijalankan pada task build. SketchUp native dan OptiX NOT_RUN. Beta HOLD.
