@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEXA Render | Preview &amp; Settings</title>
+<style>
+  :root {
+    --bg: #eef0f3;
+    --surface: #ffffff;
+    --panel: #f8f9fa;
+    --subtle: #f1f5f9;
+    --border: #e2e6ec;
+    --border-strong: #cbd2dc;
+    --ink: #18181b;
+    --muted: #64748b;
+    --accent: #ec6a18;
+    --accent-hover: #d45c10;
+    --accent-soft: #fff3ea;
+    --accent-border: #f7c7a5;
+    --ok-bg: #f0fdf4;
+    --ok-border: #86efac;
+    --ok-ink: #15803d;
+    --err-bg: #fef2f2;
+    --err-border: #fca5a5;
+    --err-ink: #b91c1c;
+    --info-ink: #1d4ed8;
+    --radius: 8px;
+    --font: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Code", "Segoe UI Mono", Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 13px;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--ink);
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Slim Top Studio Bar */
+  .topbar {
+    height: 48px;
+    padding: 0 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .layout-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+  }
+  .layout-switch button {
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .layout-switch button.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  /* Buttons */
+  .btn {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background 120ms, border-color 120ms, color 120ms;
+  }
+  .btn:hover:not(:disabled) { background: var(--subtle); }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 11.5px; border-radius: 5px; }
+  .btn-icon { height: 26px; width: 26px; padding: 0; border-radius: 5px; }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  .btn-soft {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-hover);
+  }
+  .btn-soft:hover:not(:disabled) { border-color: var(--accent); }
+  .btn-danger {
+    background: var(--err-bg);
+    border-color: var(--err-border);
+    color: var(--err-ink);
+  }
+  .btn-danger:hover:not(:disabled) { background: #fee2e2; }
+
+  /* Workspace Grid */
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    padding: 12px 14px;
+    display: flex;
+    gap: 14px;
+  }
+  .workspace.mode-settings { justify-content: center; }
+  .workspace.mode-settings .preview-win { display: none; }
+  .workspace.mode-settings .settings-win { width: 100%; max-width: 980px; }
+  .workspace.mode-preview .settings-win { display: none; }
+  .workspace.mode-preview .preview-win { width: 100%; flex: 1; }
+
+  /* Window Chrome */
+  .window {
+    background: var(--surface);
+    border: 1px solid #d5dbe3;
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(15,23,42,0.09);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .preview-win { width: 45%; flex-shrink: 0; }
+  .settings-win { flex: 1; min-width: 0; background: var(--panel); }
+
+  .win-title {
+    height: 42px;
+    padding: 0 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .win-title-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sep { color: #94a3b8; font-weight: 400; }
+  .meta-mono { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted); }
+  .win-title-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  /* Live Sync Header Toggle */
+  .sync-pill {
+    height: 25px;
+    padding: 0 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sync-pill.on {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: var(--ok-ink);
+  }
+  .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94a3b8;
+    flex-shrink: 0;
+  }
+  .sync-pill.on .sync-dot { background: #16a34a; }
+
+  /* Preview Stage */
+  .viewport-stage {
+    position: relative;
+    flex: 1;
+    min-height: 240px;
+    background: #161b22;
+    overflow: hidden;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+  }
+  .viewport-stage:active { cursor: grabbing; }
+  .viewport-stage img {
+    max-width: none;
+    max-height: none;
+    transform-origin: center center;
+    image-rendering: auto;
+    pointer-events: none;
+  }
+  .viewport-empty {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12px;
+    padding: 24px;
+    line-height: 1.5;
+  }
+  .viewport-foot {
+    height: 32px;
+    padding: 0 14px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  /* 5 Horizontal Tabs */
+  .tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    padding: 0 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn.active {
+    border-bottom-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Scrollable Panel Body */
+  .tab-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .tab-body::-webkit-scrollbar { width: 8px; height: 8px; }
+  .tab-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .tab-body::-webkit-scrollbar-track { background: transparent; }
+
+  .tab-panel { display: none; flex-direction: column; gap: 12px; }
+  .tab-panel.active { display: flex; }
+
+  /* Cards & Forms */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .card-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .field-row > label {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 820px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .workspace { flex-direction: column; overflow-y: auto; }
+    .preview-win { width: 100%; height: 340px; }
+  }
+
+  .input, .select {
+    height: 29px;
+    padding: 0 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    outline: none;
+    min-width: 0;
+  }
+  .input:focus, .select:focus { border-color: var(--accent); }
+  .input:disabled, .select:disabled { background: var(--subtle); color: #94a3b8; cursor: not-allowed; }
+  .input-num { width: 88px; font-family: var(--mono); text-align: right; }
+  .grow { flex: 1; }
+
+  .chk-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--ink);
+    user-select: none;
+  }
+  .chk-row input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Range Slider */
+  .slider-wrap { display: flex; align-items: center; gap: 8px; }
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 140px;
+    cursor: pointer;
+  }
+
+  /* Queue Table */
+  .queue-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .queue-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .queue-table td {
+    padding: 8px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+  .queue-table tr:last-child td { border-bottom: 0; }
+  .queue-table tr.selected { background: #fff9f4; }
+  .thumb {
+    width: 56px;
+    height: 32px;
+    border-radius: 4px;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    object-fit: cover;
+    display: block;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .st-queued { color: var(--info-ink); background: #eff6ff; border-color: #bfdbfe; }
+  .st-running, .st-pending { color: var(--accent-hover); background: var(--accent-soft); border-color: var(--accent-border); }
+  .st-paused { color: #92400e; background: #fffbeb; border-color: #fcd34d; }
+  .st-complete, .st-done { color: var(--ok-ink); background: var(--ok-bg); border-color: var(--ok-border); }
+  .st-failed { color: var(--err-ink); background: var(--err-bg); border-color: var(--err-border); }
+  .ch-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid var(--border);
+    margin-left: 4px;
+  }
+
+  /* System KV rows */
+  .kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 12px;
+  }
+  .kv:last-child { border-bottom: 0; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-weight: 600; color: var(--ink); text-align: right; }
+
+  /* Swatch */
+  .swatch {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: #cbd5e1;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+  }
+
+  /* Footer */
+  .win-footer {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .status-line {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* PBR Material Maps */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .seg button {
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background .12s, color .12s;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover:not(:disabled):not(.active) { background: var(--surface-alt); }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .map-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .map-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: #eef1f5 repeating-conic-gradient(#e2e6ec 0% 25%, #f8fafc 0% 50%) 50% / 10px 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .map-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .map-color-input {
+    width: 30px;
+    height: 28px;
+    padding: 2px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .map-color-input:disabled { opacity: 0.45; cursor: not-allowed; }
+  .map-btn-stack {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .refl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .refl-card {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface-alt);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .refl-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .refl-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .refl-locked {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-style: italic;
+    padding: 4px 0;
+  }
+  .map-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .map-section-title::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background: var(--accent);
+    display: inline-block;
+  }
+  .btn-xs {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+
+  /* Toasts */
+  .toast-stack {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 90;
+    pointer-events: none;
+    max-width: 340px;
+  }
+  .toast {
+    background: #18181b;
+    color: #fff;
+    border: 1px solid #3f3f46;
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.38);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 18px;
+    width: 380px;
+    max-width: 92vw;
+    box-shadow: 0 20px 50px rgba(15,23,42,0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal-title { margin: 0; font-size: 14px; font-weight: 700; }
+  .modal-msg { margin: 0; font-size: 12.5px; color: #334155; line-height: 1.45; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Slim Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" fill="#18181b" />
+        <path d="M7 17V7L17 17V7" stroke="#ec6a18" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>NEXA Render</span>
+    </div>
+
+    <nav class="layout-switch" aria-label="Workspace layout">
+      <button type="button" data-layout="split" class="active">Split</button>
+      <button type="button" data-layout="settings">Settings</button>
+      <button type="button" data-layout="preview">Preview</button>
+    </nav>
+
+    <button type="button" id="btnCapture" class="btn btn-primary" disabled>Capture PNG</button>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="workspace" class="workspace">
+    <!-- Left Preview Window (clean titlebar: NO scene dropdown) -->
+    <section class="window preview-win" aria-label="NEXA Render Preview Window">
+      <div class="win-title">
+        <div class="win-title-left">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec6a18" stroke-width="2" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>NEXA Render</span>
+          <span class="sep">|</span>
+          <span>Preview</span>
+          <span class="sep">·</span>
+          <span id="previewDims" class="meta-mono">640×360 px</span>
+        </div>
+        <div class="win-title-right">
+          <button type="button" id="btnHeaderPick" class="btn btn-sm" disabled>Pick</button>
+          <button type="button" id="btnResetZoom" class="btn btn-icon" title="Fit preview to window" aria-label="Reset zoom">&#8634;</button>
+        </div>
+      </div>
+
+      <div id="viewportStage" class="viewport-stage">
+        <img id="previewImg" alt="Live preview frame" style="display:none;" />
+        <div id="previewEmpty" class="viewport-empty">
+          Waiting for live frame from SketchUp…
+        </div>
+      </div>
+
+      <div class="viewport-foot">
+        <span id="previewMeta" class="meta-mono">Waiting for host</span>
+        <span>Scroll to zoom · Drag to pan</span>
+      </div>
+    </section>
+
+    <!-- Right Settings Window (clean header: Live Sync ON/OFF instead of profile name) -->
+    <section class="window settings-win" aria-label="NEXA Render Settings Window">
+      <div class="win-title">
+        <div class="win-title-left">
+          <span>NEXA Render</span>
+          <span class="sep">|</span>
+          <span>Settings</span>
+        </div>
+        <div class="win-title-right">
+          <button type="button" id="btnLiveSync" class="sync-pill on" aria-pressed="true" title="Toggle live sync with SketchUp">
+            <span class="sync-dot" aria-hidden="true"></span>
+            <span id="liveSyncLabel">Live Sync: ON</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Strictly 5 Tabs -->
+      <div class="tabs" role="tablist" aria-label="Settings tabs">
+        <button type="button" class="tab-btn" role="tab" data-tab="profil" aria-selected="false">Profil</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="materials" aria-selected="false">Materials</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="lights" aria-selected="false">Lights</button>
+        <button type="button" class="tab-btn active" role="tab" data-tab="render" aria-selected="true">Render</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="system" aria-selected="false">System</button>
+      </div>
+
+      <div class="tab-body">
+        <!-- TAB 1: PROFIL -->
+        <div id="tab-profil" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Active Profile (Synced to Linked Scenes)</h3>
+                <p id="sharedStatus" class="card-sub">Saving a profile automatically updates every scene linked to it.</p>
+              </div>
+            </div>
+            <div class="row">
+              <input id="sharedNameInput" class="input grow" list="sharedNamesList" value="Profile 1" placeholder="Profile name (e.g. Profile 1)" />
+              <datalist id="sharedNamesList"></datalist>
+              <button type="button" id="btnSharedSave" class="btn btn-primary btn-sm">Save Profile</button>
+              <button type="button" id="btnSharedLink" class="btn btn-sm" disabled>Link Scene</button>
+              <button type="button" id="btnSharedUnlink" class="btn btn-sm" disabled>Unlink</button>
+            </div>
+            <label class="chk-row">
+              <input type="checkbox" id="chkSharedOverride" disabled />
+              <span>Scene-specific override</span>
+            </label>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">Camera &amp; Exposure</h3>
+            <label class="chk-row">
+              <input type="checkbox" id="chkCameraSync" checked />
+              <span>Camera Sync with SketchUp viewport</span>
+            </label>
+            <div class="grid-3">
+              <div>
+                <div class="card-sub" style="margin-bottom:4px;">Exposure (-3 to 3)</div>
+                <input id="inpExposure" type="number" step="0.1" min="-3" max="3" value="0" class="input input-num" style="width:100%;" />
+              </div>
+              <div>
+                <div class="card-sub" style="margin-bottom:4px;">Gamma (0.5 to 2)</div>
+                <input id="inpGamma" type="number" step="0.05" min="0.5" max="2" value="1" class="input input-num" style="width:100%;" />
+              </div>
+              <div>
+                <div class="card-sub" style="margin-bottom:4px;">World Strength (0 to 10)</div>
+                <input id="inpWorld" type="number" step="0.1" min="0" max="10" value="1" class="input input-num" style="width:100%;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Output &amp; Render Channels</h3>
+              <span class="meta-mono">Max 4096 px / axis</span>
+            </div>
+            <div class="grid-2">
+              <div class="field-row">
+                <label for="selAspect">Aspect Ratio</label>
+                <select id="selAspect" class="select">
+                  <option value="16:9">16:9</option>
+                  <option value="4:3">4:3</option>
+                  <option value="3:2">3:2</option>
+                  <option value="1:1">1:1</option>
+                  <option value="9:16">9:16</option>
+                  <option value="21:9">21:9</option>
+                  <option value="Custom">Custom</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label for="selPreset">Final Preset</label>
+                <select id="selPreset" class="select">
+                  <option value="HD">HD (1280)</option>
+                  <option value="Full HD" selected>Full HD (1920)</option>
+                  <option value="2K (DCI)">2K DCI (2048)</option>
+                  <option value="2K (QHD)">2K QHD (2560)</option>
+                  <option value="4K (UHD)">4K UHD (3840)</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label>Preview (px)</label>
+                <div class="row" style="gap:4px; flex-wrap:nowrap;">
+                  <input id="inpPrevW" type="number" min="1" max="4096" value="640" class="input input-num" style="width:68px;" />
+                  <span style="color:var(--muted);">×</span>
+                  <input id="inpPrevH" type="number" min="1" max="4096" value="360" class="input input-num" style="width:68px;" />
+                </div>
+              </div>
+              <div class="field-row">
+                <label>Final Render (px)</label>
+                <div class="row" style="gap:4px; flex-wrap:nowrap;">
+                  <input id="inpFinalW" type="number" min="1" max="4096" value="1920" class="input input-num" style="width:68px;" />
+                  <span style="color:var(--muted);">×</span>
+                  <input id="inpFinalH" type="number" min="1" max="4096" value="1080" class="input input-num" style="width:68px;" />
+                </div>
+              </div>
+            </div>
+
+            <div class="row" style="justify-content:space-between; padding-top:4px;">
+              <label class="chk-row">
+                <input type="checkbox" id="chkSafeFrame" disabled />
+                <span>Show Safe Frame in SketchUp</span>
+              </label>
+              <button type="button" id="btnApplyDims" class="btn btn-soft btn-sm">Apply Output Dimensions</button>
+            </div>
+
+            <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+              <label class="chk-row">
+                <input type="checkbox" id="chkExportChannels" />
+                <span>Export Render Channels (Depth / Material-ID / Object-ID / Alpha)</span>
+              </label>
+              <div class="row">
+                <label for="inpDepthRange" style="font-size:12px; color:#334155;">Depth range (m)</label>
+                <input id="inpDepthRange" type="number" min="1" max="200" step="1" value="20" class="input input-num" disabled />
+                <button type="button" id="btnDepthApply" class="btn btn-sm" disabled>Set</button>
+              </div>
+              <p id="outputStatus" class="card-sub">HD, Full HD, 2K, and 4K enabled. Adaptive sampling · Preview 24 spp / Batch 64 spp · OIDN Auto.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">Environment &amp; Presets</h3>
+            <div class="row">
+              <button type="button" class="btn btn-sm" data-adv="hdr_import">Import HDR…</button>
+              <button type="button" id="btnHdrClear" class="btn btn-sm" data-adv="hdr_clear" disabled>Clear HDR</button>
+              <button type="button" class="btn btn-sm" data-adv="preset_import">Import Preset…</button>
+              <button type="button" class="btn btn-sm" data-adv="preset_export">Export Preset…</button>
+            </div>
+            <div class="row">
+              <label for="inpHdrRot" style="font-size:12px; color:#334155;">HDR Rotation (°)</label>
+              <input id="inpHdrRot" type="number" min="0" max="359.99" step="1" value="0" class="input input-num" disabled />
+              <button type="button" id="btnHdrRot" class="btn btn-sm" disabled>Apply</button>
+            </div>
+            <p id="advStatus" class="card-sub"></p>
+          </div>
+        </div>
+
+        <!-- TAB 2: MATERIALS -->
+        <div id="tab-materials" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Render Materials</h3>
+                <p id="matPickStatus" class="card-sub">Render overrides only; SketchUp materials remain unchanged.</p>
+              </div>
+              <div class="row">
+                <button type="button" id="btnMatPick" class="btn btn-soft btn-sm" disabled>Pick in SketchUp</button>
+                <button type="button" id="btnMatSelectedFace" class="btn btn-sm" disabled>Use Selected Face</button>
+              </div>
+            </div>
+
+            <div class="row">
+              <div id="matSwatch" class="swatch"></div>
+              <select id="selMaterial" class="select grow"></select>
+              <button type="button" id="btnMatReset" class="btn btn-sm" disabled>Reset Override</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="map-section-title">Albedo</div>
+            <div class="map-row">
+              <div id="mapThumbAlbedo" class="map-thumb">None</div>
+              <div class="map-btn-stack">
+                <button type="button" id="btnMapUpAlbedo" class="btn btn-sm" data-map-up="albedo" disabled>Upload</button>
+                <button type="button" id="btnMapClrAlbedo" class="btn btn-sm" data-map-clr="albedo" disabled>Clear</button>
+              </div>
+              <input id="matBaseColor" type="color" value="#b8a894" class="map-color-input" title="Material base color (synced with SketchUp)" disabled />
+              <div class="field-row grow" style="gap:3px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <label for="matImageFade">Image Fade</label>
+                  <span id="matImageFadeVal" class="meta-mono">100%</span>
+                </div>
+                <input id="matImageFade" type="range" min="0" max="100" step="1" value="100" disabled />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="map-section-title">Height Map</div>
+            <div class="row" style="justify-content:space-between;">
+              <div class="seg" role="group" aria-label="Height map mode">
+                <button type="button" data-hmode="Bump">Bump</button>
+                <button type="button" data-hmode="Normal" class="active">Normal</button>
+                <button type="button" data-hmode="Displacement">Displacement</button>
+              </div>
+              <label class="chk-row" style="font-size:11.5px;">
+                <input type="checkbox" id="matFlipY" disabled />
+                <span>Flip Y (DX → GL)</span>
+              </label>
+            </div>
+            <div class="map-row">
+              <div id="mapThumbNormal" class="map-thumb" title="Normal map">NRM</div>
+              <div class="map-btn-stack">
+                <button type="button" id="btnMapUpNormal" class="btn btn-xs" data-map-up="normal" disabled>Up</button>
+                <button type="button" id="btnMapClrNormal" class="btn btn-xs" data-map-clr="normal" disabled>Clr</button>
+              </div>
+              <div id="mapThumbHeight" class="map-thumb" title="Height / Bump / Displacement map">HGT</div>
+              <div class="map-btn-stack">
+                <button type="button" id="btnMapUpHeight" class="btn btn-xs" data-map-up="height" disabled>Up</button>
+                <button type="button" id="btnMapClrHeight" class="btn btn-xs" data-map-clr="height" disabled>Clr</button>
+              </div>
+              <div class="field-row grow" style="gap:3px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <label for="matHeightStr">Strength</label>
+                  <span id="matHeightStrVal" class="meta-mono">100%</span>
+                </div>
+                <input id="matHeightStr" type="range" min="0" max="100" step="1" value="100" disabled />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="map-section-title">Reflections</div>
+            <div class="refl-grid">
+              <div class="refl-card">
+                <div class="refl-head">
+                  <span class="refl-title">Roughness</span>
+                  <div class="map-btn-stack">
+                    <button type="button" id="btnMapUpRough" class="btn btn-xs" data-map-up="roughness" disabled>Up</button>
+                    <button type="button" id="btnMapClrRough" class="btn btn-xs" data-map-clr="roughness" title="Clear roughness map" disabled>×</button>
+                  </div>
+                </div>
+                <div id="matRoughWrap" class="slider-wrap">
+                  <input id="matRough" type="range" min="0" max="1" step="0.01" value="0.5" />
+                  <span id="matRoughVal" class="meta-mono" style="width:30px; text-align:right;">0.50</span>
+                </div>
+                <div id="matRoughLocked" class="refl-locked" style="display:none;">Locked by map</div>
+              </div>
+              <div class="refl-card">
+                <div class="refl-head">
+                  <span class="refl-title">Metalness</span>
+                  <div class="map-btn-stack">
+                    <button type="button" id="btnMapUpMetal" class="btn btn-xs" data-map-up="metalness" disabled>Up</button>
+                    <button type="button" id="btnMapClrMetal" class="btn btn-xs" data-map-clr="metalness" title="Clear metalness map" disabled>×</button>
+                  </div>
+                </div>
+                <div id="matMetalWrap" class="slider-wrap">
+                  <input id="matMetal" type="range" min="0" max="1" step="0.01" value="0" />
+                  <span id="matMetalVal" class="meta-mono" style="width:30px; text-align:right;">0.00</span>
+                </div>
+                <div id="matMetalLocked" class="refl-locked" style="display:none;">Locked by map</div>
+              </div>
+              <div class="refl-card">
+                <div class="refl-head">
+                  <span class="refl-title">AO</span>
+                  <div class="map-btn-stack">
+                    <button type="button" id="btnMapUpAo" class="btn btn-xs" data-map-up="ao" disabled>Up</button>
+                    <button type="button" id="btnMapClrAo" class="btn btn-xs" data-map-clr="ao" title="Clear AO map" disabled>×</button>
+                  </div>
+                </div>
+                <div class="slider-wrap">
+                  <input id="matAoStr" type="range" min="0" max="100" step="1" value="100" disabled />
+                  <span id="matAoStrVal" class="meta-mono" style="width:34px; text-align:right;">100%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <input type="file" id="matMapFile" accept="image/*" style="display:none;" />
+
+          <div class="card">
+            <div class="grid-2">
+              <div class="field-row">
+                <label for="matType">Material Type</label>
+                <select id="matType" class="select">
+                  <option value="Generic">Generic</option>
+                  <option value="Wood">Wood</option>
+                  <option value="Metal">Metal</option>
+                  <option value="Glass">Glass</option>
+                  <option value="Fabric">Fabric</option>
+                  <option value="Marble">Marble</option>
+                  <option value="Concrete">Concrete</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label for="matIor">IOR (1.0–3.0)</label>
+                <input id="matIor" type="number" step="0.05" min="1" max="3" value="1.5" class="input input-num" />
+              </div>
+              <div class="field-row">
+                <label for="matTrans">Transmission (Glass)</label>
+                <div class="slider-wrap">
+                  <input id="matTrans" type="range" min="0" max="1" step="0.01" value="0" disabled />
+                  <span id="matTransVal" class="meta-mono" style="width:32px; text-align:right;">0.00</span>
+                </div>
+              </div>
+              <div class="field-row">
+                <label for="matSand">Sandblast (Glass)</label>
+                <div class="slider-wrap">
+                  <input id="matSand" type="range" min="0" max="1" step="0.01" value="0" disabled />
+                  <span id="matSandVal" class="meta-mono" style="width:32px; text-align:right;">0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+              <label class="chk-row">
+                <input type="checkbox" id="matEmissiveOn" />
+                <span>Emissive surface</span>
+              </label>
+              <div class="grid-2">
+                <div class="field-row">
+                  <label for="matEmissiveStr">Emission Strength</label>
+                  <input id="matEmissiveStr" type="number" step="0.5" min="0" max="100" value="0" class="input input-num" disabled />
+                </div>
+                <div class="field-row">
+                  <label for="matEmissiveCol">Emission RGB (0–1)</label>
+                  <input id="matEmissiveCol" type="text" value="1, 1, 1" class="input" style="width:120px; font-family:var(--mono);" disabled />
+                </div>
+              </div>
+            </div>
+
+            <div class="row" style="justify-content:space-between;">
+              <span id="matStatus" class="card-sub">Waiting for SketchUp materials…</span>
+              <button type="button" id="btnMatApply" class="btn btn-primary btn-sm" disabled>Apply Material</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: LIGHTS -->
+        <div id="tab-lights" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Light Slots &amp; Gizmos</h3>
+                <p id="lightStatus" class="card-sub">Waiting for SketchUp lighting state…</p>
+              </div>
+              <div class="row">
+                <button type="button" id="btnPlaceLightPoint" class="btn btn-sm">+ Point</button>
+                <button type="button" id="btnPlaceLightSpot" class="btn btn-sm">+ Spot</button>
+                <button type="button" id="btnPlaceLightArea" class="btn btn-sm">+ Area</button>
+              </div>
+            </div>
+
+            <div class="row">
+              <select id="selLightSlot" class="select grow"></select>
+              <button type="button" id="btnLightIes" class="btn btn-sm" disabled>Import IES…</button>
+              <button type="button" id="btnLightIesClear" class="btn btn-sm" disabled>Clear IES</button>
+              <button type="button" id="btnLightRemove" class="btn btn-danger btn-sm" disabled>Remove</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="grid-2">
+              <div class="field-row">
+                <label for="lightType">Type</label>
+                <select id="lightType" class="select">
+                  <option value="POINT">Point</option>
+                  <option value="SPOT">Spot</option>
+                  <option value="AREA">Area / Rect</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label for="lightEnergy">Power (W)</label>
+                <input id="lightEnergy" type="number" min="0" max="100000" step="10" value="100" class="input input-num" />
+              </div>
+              <div class="field-row">
+                <label for="lightLoc">Position (x, y, z)</label>
+                <input id="lightLoc" type="text" value="0, 0, 2" class="input" style="width:140px; font-family:var(--mono);" />
+              </div>
+              <div class="field-row">
+                <label for="lightColor">Color RGB (0–1)</label>
+                <input id="lightColor" type="text" value="1, 1, 1" class="input" style="width:140px; font-family:var(--mono);" />
+              </div>
+              <div class="field-row">
+                <label for="lightRadius">Radius (m)</label>
+                <input id="lightRadius" type="number" min="0" max="100" step="0.05" value="0.2" class="input input-num" />
+              </div>
+              <div class="field-row">
+                <label for="lightDir">Direction (x, y, z)</label>
+                <input id="lightDir" type="text" value="0, 0, -1" class="input" style="width:140px; font-family:var(--mono);" disabled />
+              </div>
+              <div class="field-row">
+                <label for="lightAngle">Spot Cone (°)</label>
+                <input id="lightAngle" type="number" min="1" max="180" step="1" value="45" class="input input-num" disabled />
+              </div>
+              <div class="field-row">
+                <label for="lightBlend">Edge Blend (0–1)</label>
+                <input id="lightBlend" type="number" min="0" max="1" step="0.05" value="0.15" class="input input-num" disabled />
+              </div>
+              <div class="field-row">
+                <label for="lightSize">Area Width (m)</label>
+                <input id="lightSize" type="number" min="0.01" max="100" step="0.1" value="1" class="input input-num" disabled />
+              </div>
+              <div class="field-row">
+                <label for="lightSizeY">Area Height (m)</label>
+                <input id="lightSizeY" type="number" min="0.01" max="100" step="0.1" value="1" class="input input-num" disabled />
+              </div>
+            </div>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="button" id="btnLightApply" class="btn btn-primary btn-sm" disabled>Apply Light</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: RENDER (DEFAULT — NO global Render Profile box!) -->
+        <div id="tab-render" class="tab-panel active" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Render Queue</h3>
+                <p id="queueSummary" class="card-sub">Waiting for SketchUp scenes…</p>
+              </div>
+              <div class="row">
+                <button type="button" id="btnBatchExport" class="btn btn-sm" disabled>Export PNGs</button>
+                <button type="button" id="btnBatchAdd" class="btn btn-sm" disabled>+ Add Current View</button>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table class="queue-table">
+                <thead>
+                  <tr>
+                    <th>Scene / View</th>
+                    <th>Profile</th>
+                    <th>Output</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="queueBody">
+                  <tr>
+                    <td colspan="4" style="text-align:center; color:var(--muted); padding:24px 8px;">
+                      No queued views yet. Click <strong>+ Add Current View</strong> after SketchUp connects.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="row" style="justify-content:space-between; border-top:1px solid var(--border); padding-top:10px;">
+              <div class="row">
+                <button type="button" id="btnBatchClear" class="btn btn-sm" disabled>Clear Queue</button>
+                <button type="button" id="btnBatchRecover" class="btn btn-sm" disabled>Recover Batch</button>
+              </div>
+              <div class="row">
+                <button type="button" id="btnBatchPause" class="btn btn-sm" disabled>Pause</button>
+                <button type="button" id="btnBatchResume" class="btn btn-sm" disabled>Resume</button>
+                <button type="button" id="btnBatchRetry" class="btn btn-sm" disabled>Retry</button>
+                <button type="button" id="btnBatchStart" class="btn btn-primary btn-sm" disabled>Render Batch</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: SYSTEM -->
+        <div id="tab-system" class="tab-panel" role="tabpanel">
+          <div class="grid-2">
+            <div class="card">
+              <h3 class="card-title">Rendering Device</h3>
+              <div class="kv"><span>Compute target</span><span>Auto (RTX / GPU / CPU)</span></div>
+              <div class="kv"><span>Active mode</span><span id="sysComputeMode" class="meta-mono">Waiting…</span></div>
+              <div class="kv"><span>Last backend</span><span id="sysBackend" class="meta-mono">—</span></div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">Output &amp; Limits</h3>
+              <div class="kv"><span>Output cap</span><span class="meta-mono">4096 px / axis (4K)</span></div>
+              <div class="kv"><span>Frame transfer cap</span><span class="meta-mono">32 MiB PNG</span></div>
+              <div class="kv"><span>Max batch views</span><span class="meta-mono">16 views</span></div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">Runtime</h3>
+              <div class="kv"><span>Interface</span><span>HTML/CSS (WebView2)</span></div>
+              <div class="kv"><span>IPC bridge</span><span class="meta-mono">Local File Protocol</span></div>
+              <div class="kv"><span>Live Sync</span><span id="sysLiveSync">ON</span></div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">About</h3>
+              <div class="kv"><span>Application</span><span class="meta-mono">NEXA Render</span></div>
+              <div class="kv"><span>Build</span><span class="meta-mono">Build 028 (Web UI)</span></div>
+              <div class="kv"><span>Target Host</span><span class="meta-mono">SketchUp 2026</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="win-footer">
+        <span id="footerStatus" class="status-line">Ready</span>
+        <span id="hostBadge" class="meta-mono">Connecting…</span>
+      </footer>
+    </section>
+  </main>
+</div>
+
+<div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+<div id="modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h3 id="modalTitle" class="modal-title">Confirm</h3>
+    <p id="modalMsg" class="modal-msg"></p>
+    <div class="modal-actions">
+      <button type="button" id="modalCancel" class="btn btn-sm">Cancel</button>
+      <button type="button" id="modalOk" class="btn btn-primary btn-sm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const RATIOS = {
+    '16:9': [16, 9], '4:3': [4, 3], '3:2': [3, 2],
+    '1:1': [1, 1], '9:16': [9, 16], '21:9': [7, 3]
+  };
+  const PRESET_EDGES = {
+    'HD': 1280, 'Full HD': 1920, '2K (DCI)': 2048,
+    '2K (QHD)': 2560, '4K (UHD)': 3840
+  };
+  const LIGHT_IDS = ['local-light', 'light-2', 'light-3', 'light-4', 'light-5', 'light-6', 'light-7', 'light-8'];
+
+  const state = {
+    settings: {},
+    materials: [],
+    overrides: {},
+    materialTotal: 0,
+    lights: null,
+    scenes: null,
+    gizmo: null,
+    frameMeta: null,
+    live: true,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    dragging: false,
+    dragX: 0,
+    dragY: 0,
+    pickPending: false,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function toast(msg) {
+    if (!msg) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    $('toastStack').appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+    $('footerStatus').textContent = msg;
+  }
+
+  let modalCb = null;
+  function confirmModal(title, msg, cb, danger) {
+    $('modalTitle').textContent = title;
+    $('modalMsg').textContent = msg;
+    const ok = $('modalOk');
+    ok.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+    modalCb = cb;
+    $('modal').classList.add('open');
+  }
+  $('modalCancel').addEventListener('click', () => { modalCb = null; $('modal').classList.remove('open'); });
+  $('modalOk').addEventListener('click', () => {
+    const fn = modalCb; modalCb = null;
+    $('modal').classList.remove('open');
+    if (fn) fn();
+  });
+
+  function send(kind, data) {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.send) {
+      window.pywebview.api.send(kind, data || {});
+    } else {
+      toast('Host bridge not connected.');
+    }
+  }
+
+  // 250 ms debounce helper for smooth Live Sync on lightweight PCs
+  const debounceTimers = {};
+  function sendDebounced(key, kind, data, delayMs) {
+    if (debounceTimers[key]) clearTimeout(debounceTimers[key]);
+    debounceTimers[key] = setTimeout(() => {
+      delete debounceTimers[key];
+      send(kind, data);
+    }, delayMs || 250);
+  }
+
+  // Layout switcher
+  document.querySelectorAll('.layout-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.layout-switch button').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const ws = $('workspace');
+      ws.classList.remove('mode-settings', 'mode-preview');
+      const m = btn.dataset.layout;
+      if (m === 'settings') ws.classList.add('mode-settings');
+      if (m === 'preview') ws.classList.add('mode-preview');
+    });
+  });
+
+  // Tab switcher
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      $('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Live Sync toggle in Settings titlebar
+  function renderLiveSync() {
+    const btn = $('btnLiveSync');
+    btn.classList.toggle('on', state.live);
+    btn.setAttribute('aria-pressed', state.live ? 'true' : 'false');
+    $('liveSyncLabel').textContent = state.live ? 'Live Sync: ON' : 'Live Sync: OFF';
+    $('sysLiveSync').textContent = state.live ? 'ON' : 'OFF';
+    const pickOk = state.live && Boolean(state.settings.live !== undefined);
+    $('btnHeaderPick').disabled = !pickOk && !state.pickPending;
+    $('btnMatPick').disabled = !pickOk && !state.pickPending;
+    $('btnMatSelectedFace').disabled = !pickOk || state.pickPending;
+  }
+  $('btnLiveSync').addEventListener('click', () => {
+    const next = !state.live;
+    state.live = next;
+    renderLiveSync();
+    send('control', { field: 'live', value: next });
+    toast(next ? 'Live Sync: ON' : 'Live Sync: OFF');
+  });
+
+  // Preview pan/zoom
+  const stage = $('viewportStage');
+  const pImg = $('previewImg');
+  function applyTransform() {
+    pImg.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    if (state.frameMeta) {
+      $('previewMeta').textContent =
+        `${state.frameMeta.backend || 'Unknown'} · Rev ${state.frameMeta.revision} · ${Math.round(state.zoom * 100)}%`;
+    }
+  }
+  function fitPreview() {
+    if (!pImg.naturalWidth || !pImg.naturalHeight) return;
+    const r = Math.min(
+      Math.max(1, stage.clientWidth) / pImg.naturalWidth,
+      Math.max(1, stage.clientHeight) / pImg.naturalHeight
+    );
+    state.zoom = r; state.panX = 0; state.panY = 0;
+    applyTransform();
+  }
+  $('btnResetZoom').addEventListener('click', fitPreview);
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (!pImg.naturalWidth) return;
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    state.zoom = Math.max(0.05, Math.min(8, state.zoom * factor));
+    applyTransform();
+  }, { passive: false });
+  stage.addEventListener('mousedown', (e) => {
+    state.dragging = true; state.dragX = e.clientX - state.panX; state.dragY = e.clientY - state.panY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!state.dragging) return;
+    state.panX = e.clientX - state.dragX; state.panY = e.clientY - state.dragY;
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => { state.dragging = false; });
+
+  // Capture PNG
+  $('btnCapture').addEventListener('click', () => send('capture', {}));
+
+  // Pick in SketchUp
+  function togglePick() {
+    if (state.pickPending) {
+      send('viewport_action', { action: 'cancel_material_pick' });
+    } else {
+      send('viewport_action', { action: 'pick_material' });
+      state.pickPending = true;
+      renderLiveSync();
+    }
+  }
+  $('btnHeaderPick').addEventListener('click', togglePick);
+  $('btnMatPick').addEventListener('click', togglePick);
+  $('btnMatSelectedFace').addEventListener('click', () => send('viewport_action', { action: 'pick_selected_face' }));
+
+  // Profil tab controls
+  function submitShared(action) {
+    const name = ($('sharedNameInput').value || '').trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$/.test(name)) {
+      toast('Enter a 1–32 character profile name.');
+      return;
+    }
+    send('viewport_action', { action, name });
+  }
+  $('btnSharedSave').addEventListener('click', () => submitShared('shared_save'));
+  $('btnSharedLink').addEventListener('click', () => submitShared('shared_link'));
+  $('btnSharedUnlink').addEventListener('click', () => submitShared('shared_unlink'));
+  $('chkSharedOverride').addEventListener('change', (e) => {
+    send('viewport_action', { action: 'shared_override', enabled: e.target.checked });
+  });
+
+  $('chkCameraSync').addEventListener('change', (e) => {
+    send('control', { field: 'camera', value: e.target.checked });
+  });
+  function bindNumControl(id, field, lo, hi) {
+    const el = $(id);
+    const commit = () => {
+      const v = parseFloat(el.value);
+      if (Number.isNaN(v) || v < lo || v > hi) { toast(`${field} must be between ${lo} and ${hi}.`); return; }
+      sendDebounced('ctrl:' + field, 'control', { field, value: v }, 250);
+    };
+    el.addEventListener('input', commit);
+    el.addEventListener('change', commit);
+  }
+  bindNumControl('inpExposure', 'exposure', -3, 3);
+  bindNumControl('inpGamma', 'gamma', 0.5, 2);
+  bindNumControl('inpWorld', 'world_strength', 0, 10);
+
+  // Output dimensions & presets
+  function fitRatio(ratio, edge) {
+    const [rw, rh] = ratio;
+    if (rw >= rh) return [edge, Math.max(1, Math.round(edge * rh / rw))];
+    return [Math.max(1, Math.round(edge * rw / rh)), edge];
+  }
+  $('selAspect').addEventListener('change', () => {
+    const r = RATIOS[$('selAspect').value];
+    if (!r) return;
+    const [pw, ph] = fitRatio(r, 640);
+    const [fw, fh] = fitRatio(r, PRESET_EDGES[$('selPreset').value] || 1920);
+    $('inpPrevW').value = pw; $('inpPrevH').value = ph;
+    $('inpFinalW').value = fw; $('inpFinalH').value = fh;
+  });
+  $('selPreset').addEventListener('change', () => {
+    const edge = PRESET_EDGES[$('selPreset').value];
+    if (!edge) return;
+    const r = RATIOS[$('selAspect').value] || [parseInt($('inpFinalW').value, 10) || 16, parseInt($('inpFinalH').value, 10) || 9];
+    const [fw, fh] = fitRatio(r, edge);
+    $('inpFinalW').value = fw; $('inpFinalH').value = fh;
+  });
+  $('btnApplyDims').addEventListener('click', () => {
+    const pw = parseInt($('inpPrevW').value, 10);
+    const ph = parseInt($('inpPrevH').value, 10);
+    const fw = parseInt($('inpFinalW').value, 10);
+    const fh = parseInt($('inpFinalH').value, 10);
+    if ([pw, ph, fw, fh].some((n) => !Number.isInteger(n) || n < 1 || n > 4096)) {
+      toast('Dimensions must be 1 to 4096 px.'); return;
+    }
+    send('control', { field: 'output_dimensions', value: { preview: [pw, ph], final: [fw, fh] } });
+    toast('Applied output dimensions.');
+  });
+  $('chkSafeFrame').addEventListener('change', (e) => {
+    send('control', { field: 'output_safe_frame', value: e.target.checked });
+  });
+  $('chkExportChannels').addEventListener('change', (e) => {
+    const on = e.target.checked;
+    $('inpDepthRange').disabled = !on;
+    $('btnDepthApply').disabled = !on;
+    send('control', { field: 'export_channels', value: on });
+    toast(on ? 'Render Channels enabled.' : 'Beauty RGB only.');
+  });
+  $('btnDepthApply').addEventListener('click', () => {
+    const v = parseFloat($('inpDepthRange').value);
+    if (Number.isNaN(v) || v < 1 || v > 200) { toast('Depth range must be 1 to 200 m.'); return; }
+    send('control', { field: 'depth_range', value: v });
+    toast(`Depth range set to ${v} m.`);
+  });
+
+  // Environment / HDR / Presets
+  document.querySelectorAll('[data-adv]').forEach((btn) => {
+    btn.addEventListener('click', () => send('viewport_action', { action: btn.dataset.adv }));
+  });
+  $('btnHdrRot').addEventListener('click', () => {
+    const deg = parseFloat($('inpHdrRot').value);
+    if (Number.isNaN(deg) || deg < 0 || deg >= 360) { toast('Rotation must be 0 to < 360°.'); return; }
+    send('viewport_action', { action: 'hdr_rotation', degrees: deg });
+  });
+
+  // Materials tab
+  const matMapPreviews = {};
+  let matMaps = {};
+  let matHeightMode = 'Normal';
+  let pendingMapSlot = null;
+
+  function linearToSrgbByte(c) {
+    const x = Math.max(0, Math.min(1, Number(c) || 0));
+    const s = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+    return Math.round(s * 255);
+  }
+  function srgbByteToLinear(b) {
+    const s = Math.max(0, Math.min(1, b / 255));
+    return Number((s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)).toFixed(4));
+  }
+  function srgbHex(rgb) {
+    return `rgb(${linearToSrgbByte(rgb[0])},${linearToSrgbByte(rgb[1])},${linearToSrgbByte(rgb[2])})`;
+  }
+  function linearRgbToHex(rgb) {
+    if (!Array.isArray(rgb) || rgb.length !== 3) return '#b8a894';
+    const h = (v) => linearToSrgbByte(v).toString(16).padStart(2, '0');
+    return `#${h(rgb[0])}${h(rgb[1])}${h(rgb[2])}`;
+  }
+  function hexToLinearRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return [0.5, 0.5, 0.5];
+    const n = parseInt(m[1], 16);
+    return [srgbByteToLinear((n >> 16) & 255), srgbByteToLinear((n >> 8) & 255), srgbByteToLinear(n & 255)];
+  }
+  function renderMapThumb(elId, slot, placeholder) {
+    const el = $(elId);
+    if (!el) return;
+    const fname = matMaps[slot];
+    const preview = fname && matMapPreviews[fname];
+    if (preview) {
+      el.innerHTML = `<img src="${preview}" alt="${slot} map" />`;
+      el.title = `${slot}: ${fname.slice(0, 12)}…`;
+    } else if (fname) {
+      el.textContent = 'SET';
+      el.title = `${slot}: ${fname.slice(0, 12)}…`;
+    } else {
+      el.textContent = placeholder;
+      el.title = `No ${slot} map`;
+    }
+  }
+  function renderMatMapsUI() {
+    renderMapThumb('mapThumbAlbedo', 'albedo', 'None');
+    renderMapThumb('mapThumbNormal', 'normal', 'NRM');
+    renderMapThumb('mapThumbHeight', 'height', 'HGT');
+    document.querySelectorAll('[data-hmode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.hmode === matHeightMode);
+    });
+    const has = Boolean($('selMaterial').value);
+    const hasRoughMap = Boolean(matMaps.roughness);
+    const hasMetalMap = Boolean(matMaps.metalness);
+    $('matRoughWrap').style.display = hasRoughMap ? 'none' : 'flex';
+    $('matRoughLocked').style.display = hasRoughMap ? 'block' : 'none';
+    $('matMetalWrap').style.display = hasMetalMap ? 'none' : 'flex';
+    $('matMetalLocked').style.display = hasMetalMap ? 'block' : 'none';
+    $('matSwatch').style.background = $('matBaseColor').value || '#cbd5e1';
+
+    $('btnMapUpAlbedo').disabled = !has;
+    $('btnMapClrAlbedo').disabled = !has || !matMaps.albedo;
+    $('btnMapUpNormal').disabled = !has;
+    $('btnMapClrNormal').disabled = !has || !matMaps.normal;
+    $('btnMapUpHeight').disabled = !has;
+    $('btnMapClrHeight').disabled = !has || !matMaps.height;
+    $('btnMapUpRough').disabled = !has;
+    $('btnMapClrRough').disabled = !has || !matMaps.roughness;
+    $('btnMapUpMetal').disabled = !has;
+    $('btnMapClrMetal').disabled = !has || !matMaps.metalness;
+    $('btnMapUpAo').disabled = !has;
+    $('btnMapClrAo').disabled = !has || !matMaps.ao;
+    document.querySelectorAll('[data-hmode]').forEach((btn) => { btn.disabled = !has; });
+    $('matBaseColor').disabled = !has;
+    $('matImageFade').disabled = !has;
+    $('matFlipY').disabled = !has;
+    $('matHeightStr').disabled = !has;
+    $('matAoStr').disabled = !has;
+  }
+  function lockMatFields() {
+    const has = Boolean($('selMaterial').value);
+    const isGlass = $('matType').value === 'Glass';
+    const isEm = $('matEmissiveOn').checked;
+    $('matTrans').disabled = !has || !isGlass;
+    $('matSand').disabled = !has || !isGlass;
+    $('matEmissiveStr').disabled = !has || !isEm;
+    $('matEmissiveCol').disabled = !has || !isEm;
+    $('btnMatApply').disabled = !has;
+    $('btnMatReset').disabled = !has || !state.overrides[$('selMaterial').value];
+    renderMatMapsUI();
+  }
+  function loadSelectedMaterial() {
+    const id = $('selMaterial').value;
+    const m = state.materials.find((x) => x.id === id);
+    if (!m) { matMaps = {}; lockMatFields(); return; }
+    const ov = state.overrides[id] || {
+      type: 'Generic', roughness: m.roughness, metallic: m.metallic,
+      transmission: 0, sandblast: 0, ior: 1.5, emission_color: [1, 1, 1], emission_strength: 0
+    };
+    $('matType').value = ov.type || 'Generic';
+    $('matIor').value = ov.ior ?? 1.5;
+    $('matRough').value = ov.roughness ?? 0.5; $('matRoughVal').textContent = Number(ov.roughness ?? 0.5).toFixed(2);
+    $('matMetal').value = ov.metallic ?? 0; $('matMetalVal').textContent = Number(ov.metallic ?? 0).toFixed(2);
+    $('matTrans').value = ov.transmission ?? 0; $('matTransVal').textContent = Number(ov.transmission ?? 0).toFixed(2);
+    $('matSand').value = ov.sandblast ?? 0; $('matSandVal').textContent = Number(ov.sandblast ?? 0).toFixed(2);
+    const es = Number(ov.emission_strength ?? 0);
+    $('matEmissiveOn').checked = es > 0;
+    $('matEmissiveStr').value = es;
+    $('matEmissiveCol').value = (ov.emission_color || [1, 1, 1]).join(', ');
+
+    const baseRgb = Array.isArray(ov.base_color) ? ov.base_color : m.rgb;
+    $('matBaseColor').value = linearRgbToHex(baseRgb);
+    const fadePct = Math.round(Number(ov.image_fade ?? 1) * 100);
+    $('matImageFade').value = fadePct; $('matImageFadeVal').textContent = `${fadePct}%`;
+    matHeightMode = ov.height_mode || 'Normal';
+    $('matFlipY').checked = Boolean(ov.flip_y);
+    const hPct = Math.round(Number(ov.height_strength ?? 1) * 100);
+    $('matHeightStr').value = hPct; $('matHeightStrVal').textContent = `${hPct}%`;
+    const aoPct = Math.round(Number(ov.ao_strength ?? 1) * 100);
+    $('matAoStr').value = aoPct; $('matAoStrVal').textContent = `${aoPct}%`;
+    matMaps = (ov.maps && typeof ov.maps === 'object') ? Object.assign({}, ov.maps) : {};
+
+    $('matSwatch').style.background = baseRgb ? srgbHex(baseRgb) : '#cbd5e1';
+    lockMatFields();
+  }
+  function buildMaterialSettings(strict) {
+    const type = $('matType').value;
+    const col = $('matEmissiveCol').value.split(',').map((s) => parseFloat(s.trim()));
+    if (col.length !== 3 || col.some((x) => Number.isNaN(x) || x < 0 || x > 1)) {
+      if (strict) toast('Emission RGB must be 3 numbers from 0 to 1.');
+      return null;
+    }
+    const ior = parseFloat($('matIor').value);
+    if (Number.isNaN(ior) || ior < 1 || ior > 3) {
+      if (strict) toast('IOR must be between 1.0 and 3.0.');
+      return null;
+    }
+    const settings = {
+      type,
+      roughness: parseFloat($('matRough').value),
+      metallic: parseFloat($('matMetal').value),
+      transmission: type === 'Glass' ? parseFloat($('matTrans').value) : 0,
+      sandblast: type === 'Glass' ? parseFloat($('matSand').value) : 0,
+      ior,
+      emission_strength: $('matEmissiveOn').checked ? parseFloat($('matEmissiveStr').value) : 0,
+      emission_color: col,
+      base_color: hexToLinearRgb($('matBaseColor').value),
+      image_fade: Math.round(Number($('matImageFade').value)) / 100,
+      height_mode: matHeightMode,
+      height_strength: Math.round(Number($('matHeightStr').value)) / 100,
+      flip_y: Boolean($('matFlipY').checked),
+      ao_strength: Math.round(Number($('matAoStr').value)) / 100,
+    };
+    const cleanMaps = {};
+    Object.keys(matMaps).forEach((k) => { if (matMaps[k]) cleanMaps[k] = matMaps[k]; });
+    if (Object.keys(cleanMaps).length) settings.maps = cleanMaps;
+    return settings;
+  }
+  function sendMaterialLive() {
+    if (!state.live) return;
+    const id = $('selMaterial').value;
+    if (!id) return;
+    const settings = buildMaterialSettings(false);
+    if (!settings) return;
+    sendDebounced('mat:' + id, 'control', { field: 'material', value: { id, settings } }, 260);
+  }
+  function triggerMatMapUpload(slot) {
+    if (!$('selMaterial').value) return;
+    pendingMapSlot = slot;
+    $('matMapFile').value = '';
+    $('matMapFile').click();
+  }
+  $('matMapFile').addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    const slot = pendingMapSlot;
+    pendingMapSlot = null;
+    if (!file || !slot) return;
+    if (file.size > 16 * 1024 * 1024) {
+      toast('Image exceeds 16 MiB limit.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.stage_map === 'function') {
+        try {
+          const res = await window.pywebview.api.stage_map(dataUrl);
+          if (!res || !res.ok) {
+            toast((res && res.error) || 'Failed to stage texture map.');
+            return;
+          }
+          matMaps[slot] = res.filename;
+          if (res.preview) matMapPreviews[res.filename] = res.preview;
+          renderMatMapsUI();
+          sendMaterialLive();
+          toast(`${slot.charAt(0).toUpperCase() + slot.slice(1)} map loaded (${res.width}×${res.height}).`);
+        } catch (err) {
+          toast('Map upload error: ' + err);
+        }
+      } else {
+        toast('Desktop bridge required to stage texture maps.');
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+  document.querySelectorAll('[data-map-up]').forEach((btn) => {
+    btn.addEventListener('click', () => triggerMatMapUpload(btn.dataset.mapUp));
+  });
+  document.querySelectorAll('[data-map-clr]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = btn.dataset.mapClr;
+      delete matMaps[slot];
+      renderMatMapsUI();
+      sendMaterialLive();
+      toast(`${slot.charAt(0).toUpperCase() + slot.slice(1)} map cleared.`);
+    });
+  });
+  document.querySelectorAll('[data-hmode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      matHeightMode = btn.dataset.hmode;
+      renderMatMapsUI();
+      sendMaterialLive();
+    });
+  });
+  $('matBaseColor').addEventListener('input', () => {
+    $('matSwatch').style.background = $('matBaseColor').value;
+    sendMaterialLive();
+  });
+  [['matImageFade', 'matImageFadeVal'], ['matHeightStr', 'matHeightStrVal'], ['matAoStr', 'matAoStrVal']].forEach(([id, lbl]) => {
+    $(id).addEventListener('input', () => {
+      $(lbl).textContent = `${Math.round(Number($(id).value))}%`;
+      sendMaterialLive();
+    });
+  });
+  $('matFlipY').addEventListener('change', sendMaterialLive);
+  ['matRough', 'matMetal', 'matTrans', 'matSand'].forEach((id) => {
+    $(id).addEventListener('input', () => {
+      $(id + 'Val').textContent = Number($(id).value).toFixed(2);
+      sendMaterialLive();
+    });
+  });
+  $('selMaterial').addEventListener('change', loadSelectedMaterial);
+  $('matType').addEventListener('change', () => { lockMatFields(); sendMaterialLive(); });
+  $('matEmissiveOn').addEventListener('change', () => {
+    if ($('matEmissiveOn').checked && Number($('matEmissiveStr').value) <= 0) $('matEmissiveStr').value = 1;
+    if (!$('matEmissiveOn').checked) $('matEmissiveStr').value = 0;
+    lockMatFields();
+    sendMaterialLive();
+  });
+  $('btnMatApply').addEventListener('click', () => {
+    const id = $('selMaterial').value;
+    if (!id) return;
+    const settings = buildMaterialSettings(true);
+    if (!settings) return;
+    send('control', { field: 'material', value: { id, settings } });
+    toast('Material update sent to SketchUp.');
+  });
+  $('btnMatReset').addEventListener('click', () => {
+    const id = $('selMaterial').value;
+    if (!id) return;
+    matMaps = {};
+    send('control', { field: 'material_reset', value: id });
+  });
+
+  // Lights tab
+  function initLightSlots() {
+    const sel = $('selLightSlot');
+    sel.innerHTML = '';
+    LIGHT_IDS.forEach((id) => {
+      const opt = document.createElement('option');
+      opt.value = id; opt.textContent = id;
+      sel.appendChild(opt);
+    });
+  }
+  initLightSlots();
+  function lockLightFields() {
+    const t = $('lightType').value;
+    const active = Boolean(state.lights);
+    const id = $('selLightSlot').value;
+    const cur = (state.lights && state.lights.lights || []).find((l) => l.id === id);
+    $('lightRadius').disabled = !active || t === 'AREA';
+    $('lightDir').disabled = !active || t === 'POINT';
+    $('lightAngle').disabled = !active || t !== 'SPOT';
+    $('lightBlend').disabled = !active || t !== 'SPOT';
+    $('lightSize').disabled = !active || t !== 'AREA';
+    $('lightSizeY').disabled = !active || t !== 'AREA';
+    $('btnLightApply').disabled = !active;
+    $('btnLightRemove').disabled = !active || !cur;
+    $('btnLightIes').disabled = !active || !cur || cur.type !== 'SPOT';
+    $('btnLightIesClear').disabled = !active || !((state.lights && state.lights.ies || []).includes(id));
+  }
+  function loadLightSlot() {
+    const id = $('selLightSlot').value;
+    const cur = (state.lights && state.lights.lights || []).find((l) => l.id === id);
+    const v = Object.assign({
+      type: 'POINT', location: [0, 0, 2], color: [1, 1, 1], energy: 100,
+      radius: 0.2, direction: [0, 0, -1], angle: 0.8, blend: 0.15, size: 1, size_y: 1
+    }, cur || {});
+    $('lightType').value = v.type;
+    $('lightEnergy').value = v.energy;
+    $('lightLoc').value = v.location.join(', ');
+    $('lightColor').value = v.color.join(', ');
+    $('lightRadius').value = v.radius;
+    $('lightDir').value = v.direction.join(', ');
+    $('lightAngle').value = Math.round((v.angle * 180 / Math.PI) * 100) / 100;
+    $('lightBlend').value = v.blend;
+    $('lightSize').value = v.size;
+    $('lightSizeY').value = v.size_y;
+    lockLightFields();
+  }
+  $('selLightSlot').addEventListener('change', loadLightSlot);
+  $('lightType').addEventListener('change', lockLightFields);
+  $('btnPlaceLightPoint').addEventListener('click', () => send('gizmo_action', { action: 'place', kind: 'POINT' }));
+  $('btnPlaceLightSpot').addEventListener('click', () => send('gizmo_action', { action: 'place', kind: 'SPOT' }));
+  $('btnPlaceLightArea').addEventListener('click', () => send('gizmo_action', { action: 'place', kind: 'AREA' }));
+  $('btnLightIes').addEventListener('click', () => send('gizmo_action', { action: 'replace_ies', id: $('selLightSlot').value }));
+  $('btnLightIesClear').addEventListener('click', () => send('gizmo_action', { action: 'remove_ies', id: $('selLightSlot').value }));
+  $('btnLightRemove').addEventListener('click', () => {
+    const id = $('selLightSlot').value;
+    confirmModal('Remove Light', `Delete light "${id}" from the scene?`, () => {
+      send('control', { field: 'light_remove', value: id });
+    }, true);
+  });
+  $('btnLightApply').addEventListener('click', () => {
+    const id = $('selLightSlot').value;
+    const type = $('lightType').value;
+    const parseVec = (s) => s.split(',').map((x) => parseFloat(x.trim()));
+    const loc = parseVec($('lightLoc').value);
+    const col = parseVec($('lightColor').value);
+    if (loc.length !== 3 || col.length !== 3 || loc.some(Number.isNaN) || col.some((x) => Number.isNaN(x) || x < 0 || x > 1)) {
+      toast('Invalid position or RGB color.'); return;
+    }
+    const v = { id, type, location: loc, color: col, energy: parseFloat($('lightEnergy').value) };
+    if (type === 'POINT') v.radius = parseFloat($('lightRadius').value);
+    if (type === 'SPOT') {
+      v.radius = parseFloat($('lightRadius').value);
+      v.direction = parseVec($('lightDir').value);
+      v.angle = parseFloat($('lightAngle').value) * Math.PI / 180;
+      v.blend = parseFloat($('lightBlend').value);
+    }
+    if (type === 'AREA') {
+      v.direction = parseVec($('lightDir').value);
+      v.size = parseFloat($('lightSize').value);
+      v.size_y = parseFloat($('lightSizeY').value);
+    }
+    send('control', { field: 'light', value: v });
+    toast(`Updated ${id}.`);
+  });
+
+  // Render Queue tab (per-row Profile dropdown, NO global Render Profile box)
+  function sceneSend(field, value) {
+    if (!state.scenes) return;
+    send('scene_control', { field, value, revision: state.scenes.revision });
+  }
+  $('btnBatchAdd').addEventListener('click', () => sceneSend('batch_add', true));
+  $('btnBatchClear').addEventListener('click', () => sceneSend('batch_clear', true));
+  $('btnBatchStart').addEventListener('click', () => sceneSend('batch_start', true));
+  $('btnBatchPause').addEventListener('click', () => sceneSend('batch_pause', true));
+  $('btnBatchResume').addEventListener('click', () => sceneSend('batch_resume', true));
+  $('btnBatchRetry').addEventListener('click', () => sceneSend('batch_retry', true));
+  $('btnBatchRecover').addEventListener('click', () => send('viewport_action', { action: 'batch_recover' }));
+  $('btnBatchExport').addEventListener('click', () => send('viewport_action', { action: 'batch_export' }));
+
+  function renderQueue() {
+    const q = state.scenes;
+    const body = $('queueBody');
+    if (!q) return;
+    const st = q.batch_state || 'idle';
+    const idle = st === 'idle';
+    $('queueSummary').textContent = `${st.toUpperCase()} · ${q.queued.length}/16 views · ${q.scenes.length}/${q.total} scenes`;
+    $('btnBatchAdd').disabled = !(idle && q.live && q.camera && q.queued.length < 16);
+    $('btnBatchClear').disabled = !((idle || st === 'complete') && q.queued.length > 0);
+    $('btnBatchStart').disabled = !(idle && q.queued.length > 0);
+    $('btnBatchPause').disabled = !(['pending', 'running'].includes(st));
+    $('btnBatchResume').disabled = st !== 'paused';
+    $('btnBatchRetry').disabled = st !== 'failed';
+    $('btnBatchRecover').disabled = !(idle && q.queued.length === 0);
+    $('btnBatchExport').disabled = st !== 'complete';
+
+    if (!q.queued.length) {
+      body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px 8px;">No queued views yet. Click <strong>+ Add Current View</strong>.</td></tr>';
+      return;
+    }
+    const jobs = {};
+    (q.jobs || []).forEach((j) => { jobs[j.id] = j.state; });
+    const profNames = (state.settings.shared_names && state.settings.shared_names.length)
+      ? state.settings.shared_names : ['Profile 1'];
+
+    body.innerHTML = '';
+    q.queued.forEach((item) => {
+      const tr = document.createElement('tr');
+      const jobState = jobs[item.id] || 'queued';
+      const sizeStr = item.render_size ? `${item.render_size[0]}×${item.render_size[1]} px`
+        : (item.output_edge ? `${item.output_edge} px edge` : 'Default');
+
+      const tdName = document.createElement('td');
+      tdName.textContent = item.label;
+      if (item.export_channels) {
+        const tg = document.createElement('span');
+        tg.className = 'ch-tag'; tg.textContent = '+CH';
+        tdName.appendChild(tg);
+      }
+
+      const tdProf = document.createElement('td');
+      const sel = document.createElement('select');
+      sel.className = 'select'; sel.style.height = '26px';
+      sel.disabled = !idle;
+      const defOpt = document.createElement('option');
+      defOpt.value = ''; defOpt.textContent = '(Scene Default)';
+      sel.appendChild(defOpt);
+      profNames.forEach((pn) => {
+        const o = document.createElement('option');
+        o.value = pn; o.textContent = pn;
+        sel.appendChild(o);
+      });
+      sel.value = item.profile_name || '';
+      sel.addEventListener('change', () => sceneSend('scene_set_profile', { id: item.id, name: sel.value }));
+      tdProf.appendChild(sel);
+
+      const tdSize = document.createElement('td');
+      tdSize.className = 'meta-mono';
+      tdSize.textContent = sizeStr;
+
+      const tdSt = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = `badge st-${jobState}`;
+      badge.textContent = jobState.charAt(0).toUpperCase() + jobState.slice(1);
+      tdSt.appendChild(badge);
+
+      tr.append(tdName, tdProf, tdSize, tdSt);
+      body.appendChild(tr);
+    });
+  }
+
+  // Incoming updates from Python WebView2 host
+  window.__nexa = {
+    frame(dataUri, meta) {
+      const first = !pImg.src || pImg.style.display === 'none';
+      state.frameMeta = meta;
+      pImg.onload = () => {
+        pImg.style.display = 'block';
+        $('previewEmpty').style.display = 'none';
+        if (first) fitPreview();
+        else applyTransform();
+      };
+      pImg.src = dataUri;
+      $('previewDims').textContent = `${meta.width}×${meta.height} px`;
+      $('btnCapture').disabled = false;
+      $('sysBackend').textContent = meta.backend || '—';
+    },
+    settings(q) {
+      Object.assign(state.settings, q);
+      $('hostBadge').textContent = 'SketchUp Connected';
+      if (typeof q.live === 'boolean') { state.live = q.live; renderLiveSync(); }
+      if (typeof q.camera === 'boolean') $('chkCameraSync').checked = q.camera;
+      if (q.exposure !== undefined) $('inpExposure').value = q.exposure;
+      if (q.gamma !== undefined) $('inpGamma').value = q.gamma;
+      if (q.world_strength !== undefined) $('inpWorld').value = q.world_strength;
+      if (q.compute_mode) $('sysComputeMode').textContent = q.compute_mode;
+      if (q.output_dimensions && q.output_dimensions.preview && q.output_dimensions.final) {
+        const [pw, ph] = q.output_dimensions.preview;
+        const [fw, fh] = q.output_dimensions.final;
+        $('inpPrevW').value = pw; $('inpPrevH').value = ph;
+        $('inpFinalW').value = fw; $('inpFinalH').value = fh;
+        $('previewDims').textContent = `${pw}×${ph} px`;
+        const match = Object.entries(RATIOS).find(([, [a, b]]) => a * fh === b * fw);
+        $('selAspect').value = match ? match[0] : 'Custom';
+      }
+      if (typeof q.output_safe_frame === 'boolean') $('chkSafeFrame').checked = q.output_safe_frame;
+      $('chkSafeFrame').disabled = !(q.camera && state.settings.output_dimensions);
+      $('btnApplyDims').disabled = !(state.settings.camera && state.settings.batch_state === 'idle');
+      if (typeof q.export_channels === 'boolean') {
+        $('chkExportChannels').checked = q.export_channels;
+        $('inpDepthRange').disabled = !q.export_channels;
+        $('btnDepthApply').disabled = !q.export_channels;
+      }
+      if (typeof q.depth_range === 'number') $('inpDepthRange').value = q.depth_range;
+      if ('hdr' in q) {
+        const hasHdr = Boolean(q.hdr);
+        $('btnHdrClear').disabled = !hasHdr;
+        $('inpHdrRot').disabled = !hasHdr;
+        $('btnHdrRot').disabled = !hasHdr;
+        if (q.hdr_rotation !== undefined) $('inpHdrRot').value = q.hdr_rotation;
+      }
+      if (Array.isArray(q.shared_names)) {
+        const dl = $('sharedNamesList');
+        dl.innerHTML = '';
+        q.shared_names.forEach((n) => {
+          const o = document.createElement('option'); o.value = n; dl.appendChild(o);
+        });
+        if (q.shared_link) $('sharedNameInput').value = q.shared_link;
+        else if (!q.shared_names.length) $('sharedNameInput').value = 'Profile 1';
+        $('chkSharedOverride').checked = Boolean(q.shared_override);
+        $('btnSharedLink').disabled = !(q.selected_scene && q.shared_names.length);
+        $('btnSharedUnlink').disabled = !q.shared_link;
+        $('chkSharedOverride').disabled = !q.shared_link;
+        $('sharedStatus').textContent = q.shared_link
+          ? `Linked to "${q.shared_link}". Saving updates every linked scene.`
+          : 'Saving a profile automatically updates every scene linked to it.';
+        renderQueue();
+      }
+    },
+    materials(q) {
+      state.materials = q.materials || [];
+      state.overrides = q.overrides || {};
+      state.materialTotal = q.total || 0;
+      const sel = $('selMaterial');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      state.materials.forEach((m, i) => {
+        const o = document.createElement('option');
+        o.value = m.id; o.textContent = `${i + 1}. ${m.label} (${m.id.slice(0, 8)})`;
+        sel.appendChild(o);
+      });
+      if (state.materials.some((m) => m.id === prev)) sel.value = prev;
+      $('matStatus').textContent = `${state.materials.length} / ${state.materialTotal} material groups loaded.`;
+      loadSelectedMaterial();
+    },
+    lights(q) {
+      state.lights = q;
+      const active = (q.lights || []).length;
+      $('lightStatus').textContent = `${active}/8 light slots active.`;
+      loadLightSlot();
+    },
+    scenes(q) {
+      state.scenes = q;
+      renderQueue();
+    },
+    notice(msg, action) {
+      if (action && ['pick_material', 'pick_selected_face', 'cancel_material_pick'].includes(action)) {
+        state.pickPending = false;
+        renderLiveSync();
+      }
+      if (msg) toast(msg);
+    }
+  };
+
+  // Signal host when pywebview is ready
+  window.addEventListener('pywebviewready', () => send('ready', {}));
+})();
+</script>
+</body>
+</html>

@@ -44,7 +44,6 @@ interface Viewport3DProps {
   activeSceneId: string;
   scenes: CameraPreset[];
   pickMode: boolean;
-  onSelectScene: (sceneId: string) => void;
   onTogglePickMode: () => void;
   onPickMaterial: (materialId: string, objectLabel: string) => void;
   onRendererReady?: (info: { gpuLabel: string; isSoftwareGl: boolean }) => void;
@@ -166,7 +165,6 @@ export const Viewport3D = React.forwardRef<Viewport3DHandle, Viewport3DProps>(fu
     activeSceneId,
     scenes,
     pickMode,
-    onSelectScene,
     onTogglePickMode,
     onPickMaterial,
     onRendererReady,
@@ -1356,24 +1354,6 @@ export const Viewport3D = React.forwardRef<Viewport3DHandle, Viewport3DProps>(fu
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <select
-            aria-label="Active SketchUp scene"
-            value={activeSceneId}
-            onChange={(e) => {
-              const id = e.target.value;
-              onSelectScene(id);
-              const found = scenes.find((s) => s.id === id);
-              if (found) sceneApiRef.current?.flyTo(found.position, found.target, found.fov);
-            }}
-            className="h-6 px-2 text-[11px] font-medium rounded-[5px] border border-[#cbd2dc] bg-[#f8fafc] text-[#18181b] outline-none focus:border-[#ec6a18]"
-          >
-            {scenes.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
           <button
             type="button"
             onClick={onTogglePickMode}

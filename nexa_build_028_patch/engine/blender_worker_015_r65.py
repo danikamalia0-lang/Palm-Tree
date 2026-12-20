@@ -11,22 +11,26 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_texture_015_r14_fix2 import build
 from persistent_015_r36_protocol import serve
-from production_plan_015_r65 import config, effective_roughness
+from production_plan_015_r65 import config, effective_roughness, map_refs
 from atmosphere_r66f import normalize, refs, verify_bytes
 from gpu_r68 import configure
 
 CHANNEL_NAMES = ('depth', 'material-id', 'object-id', 'alpha')
 
 
-def quality(scene, samples):
+def quality(scene, samples, adaptive_preview=False):
     c = scene.cycles
     c.samples = samples
     # Older frozen jobs retain the settings used by their original plan.
-    if samples in (8, 32):
+    if samples in (8, 32) and not (samples == 8 and adaptive_preview):
         return
     c.use_adaptive_sampling = True
-    c.adaptive_min_samples = 12 if samples == 24 else 24
-    c.adaptive_threshold = .045 if samples == 24 else .02
+    if samples == 8:
+        c.adaptive_min_samples = 4
+        c.adaptive_threshold = .06
+    else:
+        c.adaptive_min_samples = 12 if samples == 24 else 24
+        c.adaptive_threshold = .045 if samples == 24 else .02
     c.sample_clamp_indirect = 5.0
     c.use_denoising = False
     try:
@@ -174,6 +178,111 @@ def _render_channels(scene, folder, depth_range):
         scene.render.filepath = str(folder / 'combined.png')
 
 
+def _load_image_node(nt, folder, fname, non_color=True):
+    img = bpy.data.images.load(str(folder / fname), check_existing=True)
+    img.colorspace_settings.name = 'Non-Color' if non_color else 'sRGB'
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = img
+    return tex
+
+
+def _apply_material_maps(mat, m, folder):
+    """Wire optional Albedo / Base Color / Image Fade / AO / Roughness / Metalness / Height/Normal maps."""
+    nt = mat.node_tree
+    bs = nt.nodes.get('Principled BSDF')
+    out_node = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'), None)
+    if bs is None:
+        return
+    maps = m.get('maps') or {}
+    base_inp = bs.inputs['Base Color']
+
+    # 1. Albedo map & solid base_color override with Image Fade
+    albedo_sock = None
+    if 'albedo' in maps:
+        tex = _load_image_node(nt, folder, maps['albedo'], non_color=False)
+        albedo_sock = tex.outputs['Color']
+    elif base_inp.is_linked:
+        albedo_sock = base_inp.links[0].from_socket
+
+    base_col = m.get('base_color')
+    fade = float(m.get('image_fade', 1.0))
+    if albedo_sock is not None and base_col is not None and fade < 0.999:
+        mix = nt.nodes.new('ShaderNodeMix')
+        mix.data_type = 'RGBA'
+        mix.blend_type = 'MIX'
+        mix.inputs['Factor'].default_value = fade
+        mix.inputs['A'].default_value = (*base_col, 1.0)
+        nt.links.new(albedo_sock, mix.inputs['B'])
+        nt.links.new(mix.outputs['Result'], base_inp)
+        albedo_sock = mix.outputs['Result']
+    elif albedo_sock is not None and 'albedo' in maps:
+        nt.links.new(albedo_sock, base_inp)
+    elif base_col is not None and not base_inp.is_linked:
+        base_inp.default_value = (*base_col, 1.0)
+    elif base_col is not None and base_inp.is_linked and fade <= 0.001:
+        for l in list(base_inp.links):
+            nt.links.remove(l)
+        base_inp.default_value = (*base_col, 1.0)
+
+    # 2. AO map multiplied over Base Color
+    if 'ao' in maps:
+        ao_tex = _load_image_node(nt, folder, maps['ao'], non_color=True)
+        ao_mix = nt.nodes.new('ShaderNodeMix')
+        ao_mix.data_type = 'RGBA'
+        ao_mix.blend_type = 'MULTIPLY'
+        ao_mix.inputs['Factor'].default_value = float(m.get('ao_strength', 1.0))
+        if base_inp.is_linked:
+            prev_sock = base_inp.links[0].from_socket
+            nt.links.new(prev_sock, ao_mix.inputs['A'])
+        else:
+            ao_mix.inputs['A'].default_value = tuple(base_inp.default_value)
+        nt.links.new(ao_tex.outputs['Color'], ao_mix.inputs['B'])
+        nt.links.new(ao_mix.outputs['Result'], base_inp)
+
+    # 3. Roughness & Metalness maps (lock/replace numeric slider when present)
+    if 'roughness' in maps:
+        r_tex = _load_image_node(nt, folder, maps['roughness'], non_color=True)
+        nt.links.new(r_tex.outputs['Color'], bs.inputs['Roughness'])
+    if 'metalness' in maps:
+        m_tex = _load_image_node(nt, folder, maps['metalness'], non_color=True)
+        nt.links.new(m_tex.outputs['Color'], bs.inputs['Metallic'])
+
+    # 4. Height / Normal / Displacement map
+    h_mode = m.get('height_mode', 'Normal')
+    h_str = float(m.get('height_strength', 1.0))
+    if h_mode == 'Normal' and 'normal' in maps:
+        n_tex = _load_image_node(nt, folder, maps['normal'], non_color=True)
+        n_sock = n_tex.outputs['Color']
+        if m.get('flip_y'):
+            sep = nt.nodes.new('ShaderNodeSeparateColor')
+            inv = nt.nodes.new('ShaderNodeMath')
+            inv.operation = 'SUBTRACT'
+            inv.inputs[0].default_value = 1.0
+            comb = nt.nodes.new('ShaderNodeCombineColor')
+            nt.links.new(n_sock, sep.inputs['Color'])
+            nt.links.new(sep.outputs['Red'], comb.inputs['Red'])
+            nt.links.new(sep.outputs['Green'], inv.inputs[1])
+            nt.links.new(inv.outputs['Value'], comb.inputs['Green'])
+            nt.links.new(sep.outputs['Blue'], comb.inputs['Blue'])
+            n_sock = comb.outputs['Color']
+        nmap = nt.nodes.new('ShaderNodeNormalMap')
+        nmap.inputs['Strength'].default_value = h_str * 1.5
+        nt.links.new(n_sock, nmap.inputs['Color'])
+        nt.links.new(nmap.outputs['Normal'], bs.inputs['Normal'])
+    elif h_mode == 'Bump' and 'height' in maps:
+        h_tex = _load_image_node(nt, folder, maps['height'], non_color=True)
+        bump = nt.nodes.new('ShaderNodeBump')
+        bump.inputs['Strength'].default_value = h_str
+        nt.links.new(h_tex.outputs['Color'], bump.inputs['Height'])
+        nt.links.new(bump.outputs['Normal'], bs.inputs['Normal'])
+    elif h_mode == 'Displacement' and 'height' in maps and out_node is not None:
+        h_tex = _load_image_node(nt, folder, maps['height'], non_color=True)
+        disp = nt.nodes.new('ShaderNodeDisplacement')
+        disp.inputs['Scale'].default_value = h_str * 0.05
+        nt.links.new(h_tex.outputs['Color'], disp.inputs['Height'])
+        nt.links.new(disp.outputs['Displacement'], out_node.inputs['Displacement'])
+
+
 def render(folder):
     p = json.loads((folder / 'plan.json').read_text(encoding='utf-8'))
     s = config(p, p['settings'])
@@ -183,11 +292,14 @@ def render(folder):
         n = m['texture']
         if n is not None and (not re.fullmatch('[0-9a-f]{64}\\.png', n) or hashlib.sha256((folder / n).read_bytes()).hexdigest() + '.png' != n):
             raise ValueError('Texture hash mismatch')
+    for n in map_refs(p):
+        if hashlib.sha256((folder / n).read_bytes()).hexdigest() + '.png' != n:
+            raise ValueError('Custom material map hash mismatch')
     samples = p.get('samples', 8)
     if type(samples) is not int or samples not in (8, 24, 32, 64):
         raise ValueError('Invalid samples')
     scene = build(p, folder)
-    quality(scene, samples)
+    quality(scene, samples, adaptive_preview=bool(p.get('adaptive_preview', False)))
     compute = configure(bpy, scene, p.get("compute_mode", "AUTO"))
     atm = normalize(p['atmosphere'], s['lights']) if 'atmosphere' in p else None
     for name in refs(p):
@@ -204,13 +316,15 @@ def render(folder):
         'emission_color': 'Emission Color', 'emission_strength': 'Emission Strength',
     }
     for k, m in s['materials'].items():
-        bs = bpy.data.materials[k].node_tree.nodes.get('Principled BSDF')
+        mat_obj = bpy.data.materials[k]
+        bs = mat_obj.node_tree.nodes.get('Principled BSDF')
         a = {}
         for field, socket in sockets.items():
             val = effective_roughness(m) if field == 'roughness' else m[field]
             bs.inputs[socket].default_value = (*val, 1) if field == 'emission_color' else val
             actual = bs.inputs[socket].default_value
             a[field] = list(actual)[:3] if field == 'emission_color' else float(actual)
+        _apply_material_maps(mat_obj, m, folder)
         material_actual[k] = a
     for l in s['lights']:
         data = bpy.data.lights.new(l['id'], l['type'])

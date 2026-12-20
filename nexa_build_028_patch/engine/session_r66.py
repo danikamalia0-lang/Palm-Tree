@@ -3,7 +3,7 @@ import os, sys, json, time, traceback, math
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from snapshot_render_015_r64d import plan, packet_assets, sha, read_small
-from production_plan_015_r65 import compile_plan, material, light, number, encode
+from production_plan_015_r65 import compile_plan, material, light, number, encode, map_refs
 from atmosphere_r66f import normalize, read_assets
 import hashlib
 from production_worker_015_r65 import ProductionWorker
@@ -98,7 +98,24 @@ def compile_request(d, root):
     return p, assets
 
 
-def _compile_with_unmatched(d, root):
+def preview_profile_for_backend(backend, compute_mode='AUTO'):
+    """Use fast denoised 8 spp on lightweight CPU systems; crisp 24 spp on RTX/GPU."""
+    is_cpu = (backend == 'CPU') or (backend is None and compute_mode == 'CPU')
+    if is_cpu:
+        return {'samples': 8, 'adaptive_preview': True, 'max_edge': 480}
+    return {'samples': 24, 'adaptive_preview': True, 'max_edge': 640}
+
+
+def cap_preview_size(width, height, max_edge):
+    """Scale preview proportionally down to max_edge without enlarging or distorting aspect."""
+    longest = max(width, height)
+    if longest <= max_edge:
+        return width, height
+    scale = max_edge / float(longest)
+    return max(1, int(round(width * scale))), max(1, int(round(height * scale)))
+
+
+def _compile_with_unmatched(d, root, preview_backend=None, compute_mode='AUTO'):
     allowed = {'token', 'seq', 'revision', 'packet', 'visual', 'overrides', 'lights',
                'world_strength', 'atmosphere', 'render_size', 'export_channels', 'depth_range'}
     if not {'token', 'seq', 'revision', 'packet', 'visual'} <= set(d) or set(d) - allowed:
@@ -113,18 +130,30 @@ def _compile_with_unmatched(d, root):
         base['width'], base['height'] = validate_size(size)
     settings, unmatched = resolve_settings(base, d)
     p = compile_plan(base, settings)
-    p['samples'] = 24
-    if d.get('export_channels') is True:
-        p['export_channels'] = True
-        dr = d.get('depth_range', 20.0)
+    # Apply adaptive quality & resolution for live preview only (final batch stays untouched).
+    prof = preview_profile_for_backend(preview_backend, compute_mode)
+    p['samples'] = prof['samples']
+    p['adaptive_preview'] = prof['adaptive_preview']
+    if prof['max_edge'] and max(p['width'], p['height']) > prof['max_edge']:
+        p['width'], p['height'] = cap_preview_size(p['width'], p['height'], prof['max_edge'])
+    # Always validate channel parameters, but skip expensive extra passes during Live Sync preview.
+    if 'export_channels' in d and type(d['export_channels']) is not bool:
+        raise ValueError('Invalid export_channels')
+    if 'depth_range' in d:
+        dr = d['depth_range']
         if type(dr) not in (int, float) or not math.isfinite(dr) or not 1.0 <= dr <= 200.0:
             raise ValueError('Invalid depth_range')
-        p['depth_range'] = float(dr)
-    elif 'export_channels' in d and type(d['export_channels']) is not bool:
-        raise ValueError('Invalid export_channels')
+    p['export_channels'] = False
     if 'atmosphere' in d:
         p['atmosphere'] = normalize(d['atmosphere'], p['settings']['lights'])
         assets.update(read_assets(p, root))
+    # Stage any optional user-uploaded PBR material map PNGs (content-addressed + SHA-256 checked).
+    for fname in map_refs(p):
+        if fname not in assets:
+            raw_map = read_small(root, root / fname, 16 * 1024 * 1024)
+            if sha(raw_map) + '.png' != fname:
+                raise ValueError(f'Material map hash mismatch: {fname}')
+            assets[fname] = raw_map
     return p, assets, unmatched
 
 
@@ -168,6 +197,8 @@ def run(root, token, compute_mode="AUTO"):
                 worker = None
                 raise
 
+        last_backend = 'CPU' if compute_mode == 'CPU' else None
+        last_frame = None
         while not (root / 'stop.flag').exists():
             bp = root / f'batch-{batch_serial + 1}.json'
             if bp.exists():
@@ -191,17 +222,32 @@ def run(root, token, compute_mode="AUTO"):
             d = json.loads(read_small(root, path, 128 * 1024 * 1024))
             if d['token'] != token or d['seq'] != n:
                 raise ValueError('Job identity')
-            p, a, unmatched = _compile_with_unmatched(d, root)
+            p, a, unmatched = _compile_with_unmatched(d, root, preview_backend=last_backend, compute_mode=compute_mode)
             mapping = face_material_map(d['packet'], p)
             catalog = inventory(p, d['packet'], a, mapping)
-            raw = render(p, a)
+            # Frame skip: if a newer preview job is already waiting, bypass redundant Blender render.
+            newer_waiting = (root / f'job-{n + 1}.json').exists()
+            if newer_waiting and last_frame is not None:
+                raw = last_frame['raw']
+                fw, fh = last_frame['width'], last_frame['height']
+                f_compute = last_frame['compute']
+                elapsed = 0.0
+                skipped = True
+            else:
+                raw = render(p, a)
+                fw, fh = p['width'], p['height']
+                f_compute = worker.compute
+                last_backend = (f_compute or {}).get('backend', last_backend)
+                elapsed = worker.events[-1]['seconds']
+                skipped = False
+                last_frame = {'raw': raw, 'width': fw, 'height': fh, 'compute': f_compute}
             dest = root / f'frame-{n}.png'
             with dest.open('xb') as f:
                 f.write(raw)
             publish(root / f'result-{n}.json', dict(
                 token=token, seq=n, revision=d['revision'], sha256=sha(raw),
-                width=p['width'], height=p['height'], seconds=worker.events[-1]['seconds'],
-                compute=worker.compute, materials=catalog, unmatched=unmatched, face_materials=mapping))
+                width=fw, height=fh, seconds=elapsed, skipped=skipped,
+                compute=f_compute, materials=catalog, unmatched=unmatched, face_materials=mapping))
             seq = n
             last = time.monotonic()
         if worker:

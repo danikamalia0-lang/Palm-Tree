@@ -1473,13 +1473,26 @@ class Preview:
 
 
 def main():
-    import tkinter as tk
-    if len(sys.argv) != 3:
+    if len(sys.argv) < 3:
         raise SystemExit('Launch from SketchUp using the NEXA menu.')
-    root = tk.Tk()
     bridge = Bridge(sys.argv[1], sys.argv[2])
-    app = Preview(bridge, root)
-    root.mainloop()
+    force_tk = '--tk' in sys.argv[3:]
+    html_path = Path(_ENGINE_DIR) / 'web_ui' / 'index.html'
+    app = None
+    if not force_tk and html_path.is_file():
+        try:
+            import webview  # noqa: F401
+            from web_host_r69 import WebPreviewHost
+            app = WebPreviewHost(bridge, html_path)
+            app.run()
+        except ImportError:
+            print('pywebview not installed; falling back to Tkinter UI.', file=sys.stderr, flush=True)
+            app = None
+    if app is None:
+        import tkinter as tk
+        root = tk.Tk()
+        app = Preview(bridge, root)
+        root.mainloop()
     p = bridge.folder / 'app-stopped.json'
     with p.open('x', encoding='utf-8') as f:
         json.dump({'token': bridge.token, 'reason': app.reason, 'error': app.failure, 'last_seq': app.last_seq}, f)

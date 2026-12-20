@@ -11,6 +11,7 @@ Salin ke `source_RC6/nexa_cpu_r66/`:
   - `linked_profiles.rb`
   - `scene_batch.rb`
   - `standalone_bridge.rb`
+  - `material_control_r90.rb`
 
 Salin ke `source_RC6/nexa_cpu_r66/engine/`:
   - `output_r90.py`
@@ -18,29 +19,46 @@ Salin ke `source_RC6/nexa_cpu_r66/engine/`:
   - `gpu_r68.py`
   - `batch_session_r66b.py`
   - `session_r66.py`
+  - `production_plan_015_r65.py`
   - `production_worker_015_r65.py`
   - `blender_worker_015_r65.py`
   - `standalone_r69.py`
+  - `web_host_r69.py` (host HTML/CSS modern via Microsoft Edge WebView2 / `pywebview`)
+  - `web_ui/index.html` (antarmuka modern 5 tab tanpa CDN eksternal)
 
 2. Tambahan Kecil di Laptop Build (`runtime_setup.rb` & Overlay)
 ----------------------------------------------------------------
+- Pasang `pywebview` di environment Python bundling NEXA (`pip install pywebview`). Windows 10/11 sudah membawa Edge WebView2 Runtime bawaan. Jika `pywebview` belum terpasang, `standalone_r69.py` otomatis fallback ke Tkinter tanpa crash.
 - Di `runtime_setup.rb`, tambahkan pilihan `'AUTO'` (label: `Auto (RTX / GPU / CPU)`) pada `RuntimeSetup.choose` dan jadikan pilihan default jika tersedia.
 - Sinkronkan semua file yang diubah di atas ke `build_022/changes/` dan perbarui hash di `versions.json` serta manifest build. (Jangan menonaktifkan guard/verifikasi hash.)
 
 3. Ringkasan Perubahan Utama
 ----------------------------
+- **Live Sync ringan untuk PC ringan & RTX (`session_r66.py`, `blender_worker_015_r65.py`, `web_host_r69.py`, `web_ui/index.html`):**
+  1. Debounce 250 ms pada kontrol angka/slider di UI web agar tidak membanjiri SketchUp/Blender.
+  2. Frame skip otomatis di `session_r66.py` jika job baru sudah menunggu + coalescing frame di `web_host_r69.py`.
+  3. Preview adaptif otomatis: **CPU memakai `8 spp` (Adaptive + OIDN) maks `480 px`**, **RTX/GPU memakai `24 spp` maks `640 px`**, sedangkan **Final Batch tetap penuh (`64 spp`, sampai 4K)**.
+  4. Render Channels (`Depth / Material-ID / Object-ID / Alpha`) otomatis **dilewati saat Live Sync preview** dan hanya dirender saat Final Batch.
+  5. Streaming preview live memakai JPEG 88% (capture/final tetap PNG lossless).
+- **UI Modern HTML/CSS (`web_host_r69.py` + `web_ui/index.html`):** Menggantikan tampilan Tkinter klasik dengan desain putih bersih + aksen oranye `#ec6a18`, toggle `Live Sync: ON / OFF` di header Settings, tanpa nama profil di header, tanpa dropdown Scene di header Preview, default profil bersih `Profile 1` (tanpa preset dummy `Daylight Crisp`/`Interior Warm`/`Night Mood`), dan streaming frame preview live memakai JPEG 88% yang jauh lebih ringan (render/capture final tetap PNG lossless).
 - **4K UHD (max 4096 px/axis):** `MAX_AXIS` dibuka dari `1920` -> `4096` di Python dan Ruby; preset `HD`, `Full HD`, `2K (DCI)`, `2K (QHD)`, `4K (UHD)` aktif; batas ukuran frame PNG dinaikkan dari `8 MiB` -> `32 MiB` agar render 4K lossless tidak gagal validasi.
 - **Compute target campuran (`AUTO`):** `gpu_r68.py` otomatis mencoba `OPTIX` (RTX) -> `CUDA` (GPU) -> `CPU` jika tidak ada GPU. Mode ketat lama (`CPU`, `CUDA`, `OPTIX`) tetap utuh & kompatibel dengan unit test lama.
 - **Profil terhubung (Auto-sync saat Save):** `linked_profiles.rb` menyimpan `output_dimensions`, `export_channels`, dan `depth_range` opsional di dalam shared profile (kompatibel dengan `.skp` lama). Saat `Save Profile` diklik, semua scene SketchUp yang terhubung **dan** antrean batch yang memakai profil tersebut otomatis ikut diperbarui.
 - **Render Channels bersyarat:** Di tab `Profil` ada checkbox `Export Render Channels (Depth / Material-ID / Object-ID / Alpha)` + `Depth range (m)`. Saat dicentang, Blender menghasilkan `depth.png`, `material-id.png`, `object-id.png`, dan `alpha.png` di samping `combined.png`. Saat tidak dicentang, hanya `combined.png` (RGB) yang dirender dan divalidasi.
-- **UI 5 Tab rapi (`standalone_r69.py`):** Urutan tab `Profil` | `Materials` | `Lights` | `Render` (default) | `System`. Kotak Render Profile global di tab `Render` dihapus dan diganti pemilihan profil per-baris antrean.
+- **UI 5 Tab rapi (`standalone_r69.py` & `web_ui/index.html`):** Urutan tab `Profil` | `Materials` | `Lights` | `Render` (default) | `System`. Kotak Render Profile global di tab `Render` dihapus dan diganti pemilihan profil per-baris antrean.
+- **PBR Material Maps lengkap (`material_control_r90.rb`, `production_plan_015_r65.py`, `session_r66.py`, `blender_worker_015_r65.py`, `web_host_r69.py`, `web_ui/index.html`):** Tab `Materials` kini memiliki 3 bagian lengkap:
+  - **Albedo**: Upload/Clear map, warna `base_color` otomatis disinkronkan dari warna asli material SketchUp (`m.rgb`) & bisa langsung diedit, plus slider `Image Fade` (0–100%).
+  - **Height Map**: Mode `Bump` / `Normal` / `Displacement`, opsi `Flip Y (DX -> GL)`, upload/clear map `Normal` & `Height`, plus slider `Strength` (0–100%).
+  - **Reflections**: Upload/clear map `Roughness`, `Metalness` (slider otomatis dikunci saat map terpasang), dan `AO` dengan slider kekuatan (0–100%).
+  - Seluruh gambar divalidasi sebagai PNG statis maks 16 MiB / 4096 px dan disimpan dengan nama content-addressed `<sha256>.png`. Override lama (tanpa map / hanya angka) tetap 100% kompatibel.
 
 4. Langkah Pengujian & Build oleh Dot
 -------------------------------------
-1. Jalankan `ruby -c` pada semua file `.rb` yang diubah.
+1. Jalankan `ruby -c` pada semua file `.rb` yang diubah (termasuk `material_control_r90.rb`).
 2. Jalankan seluruh suite Ruby minitest & Python unit test (perbarui assertion tes lama yang masih mengasumsikan `MAX_AXIS == 1920` atau 6 tab lama menjadi `4096` / 5 tab).
-3. Verifikasi `py_compile` dan uji sintetis Blender untuk:
+3. Verifikasi `py_compile` (termasuk `web_host_r69.py` dan `production_plan_015_r65.py`) dan uji WebView2 + fallback `--tk` serta uji sintetis Blender untuk:
    - `1920x1080` dan `3840x2160` (4K)
    - `export_channels=False` (hanya `combined.png`) dan `export_channels=True` (5 file PNG: `combined.png`, `depth.png`, `material-id.png`, `object-id.png`, `alpha.png`)
-   - `compute_mode="AUTO"` pada PC RTX 4060 (pastikan memilih `OPTIX`).
+   - `compute_mode="AUTO"` pada PC RTX 4060 (pastikan memilih `OPTIX`)
+   - Upload PBR Material Maps (`albedo` + `base_color` + `image_fade`, `normal` + `flip_y`, `height` Bump/Displacement, `roughness`, `metalness`, `ao`) serta override lama tanpa map.
 4. Build ulang dengan Inno Setup (`NEXA_Setup.iss`), scan Windows Defender, dan laporkan path + SHA-256 `NEXA_Render_Setup.exe` Build 028.

@@ -36,7 +36,7 @@ import { SystemTab } from './components/SystemTab';
 import { InPageModal, type ModalConfig } from './components/InPageModal';
 import { RenderPreviewModal } from './components/RenderPreviewModal';
 
-const STORAGE_KEY = 'nexa-render-studio-v1';
+const STORAGE_KEY = 'nexa-render-studio-v2';
 
 interface PersistedState {
   profiles?: Record<string, RenderProfile>;
@@ -44,6 +44,7 @@ interface PersistedState {
   lights?: LightItem[];
   materials?: Array<Omit<MaterialItem, 'maps'>>;
   checklist?: UatChecklistItem[];
+  liveSync?: boolean;
 }
 
 function loadPersisted(): PersistedState {
@@ -110,6 +111,9 @@ export default function App() {
     return fallback;
   });
   const [profileDirty, setProfileDirty] = useState(false);
+  const [liveSync, setLiveSync] = useState<boolean>(() =>
+    typeof initial.liveSync === 'boolean' ? initial.liveSync : true,
+  );
 
   const [materials, setMaterials] = useState<MaterialItem[]>(() =>
     hydrateMaterials(initial.materials),
@@ -128,7 +132,7 @@ export default function App() {
   );
 
   const [queue, setQueue] = useState<QueueItem[]>(() => createInitialQueue());
-  const [activeSceneId, setActiveSceneId] = useState<string>(CAMERA_PRESETS[0].id);
+  const [activeSceneId] = useState<string>(CAMERA_PRESETS[0].id);
   const [renderJob, setRenderJob] = useState<{
     ids: number[];
     idx: number;
@@ -153,6 +157,15 @@ export default function App() {
   const nextQueueIdRef = useRef(10);
 
   const activeProfile = profiles[activeProfileName] || Object.values(profiles)[0];
+  const [previewSnapshot, setPreviewSnapshot] = useState<{
+    profile: RenderProfile;
+    materials: MaterialItem[];
+    lights: LightItem[];
+  }>(() => ({
+    profile: activeProfile,
+    materials,
+    lights,
+  }));
 
   // Keep refs fresh inside interval ticks without restarting intervals prematurely
   const queueRef = useRef(queue);
@@ -185,12 +198,13 @@ export default function App() {
         lights,
         materials: matMeta,
         checklist,
+        liveSync,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore quota errors gracefully
     }
-  }, [profiles, activeProfileName, lights, materials, checklist]);
+  }, [profiles, activeProfileName, lights, materials, checklist, liveSync]);
 
   // Seed live 3D PNG thumbnails for the initial queue rows once WebGL renders first frame
   const seedInitialThumbnails = useCallback(() => {
@@ -849,15 +863,6 @@ export default function App() {
     showToast(`Exporting ${totalFiles} PNG file${totalFiles === 1 ? '' : 's'}...`);
   }, [queue, profiles, showToast]);
 
-  // --- Scene preset sync ---
-  const handleSelectScene = useCallback((sceneId: string) => {
-    setActiveSceneId(sceneId);
-    const preset = CAMERA_PRESETS.find((c) => c.id === sceneId);
-    if (preset) {
-      viewportRef.current?.setCameraPreset(preset);
-    }
-  }, []);
-
   // --- Checklist ---
   const handleToggleChecklist = useCallback((id: string) => {
     setChecklist((prev) => prev.map((c) => (c.id === id ? { ...c, checked: !c.checked } : c)));
@@ -886,6 +891,11 @@ export default function App() {
         setSelectedMaterialId(defMats[0].id);
         setLights(defLights);
         setSelectedLightId(defLights[0].id);
+        setPreviewSnapshot({
+          profile: Object.values(defProfiles)[0],
+          materials: defMats,
+          lights: defLights,
+        });
         setQueue(createInitialQueue());
         setChecklist(INITIAL_UAT_CHECKLIST);
         setRenderJob(null);
@@ -897,10 +907,30 @@ export default function App() {
     });
   }, [seedInitialThumbnails, showToast]);
 
+  const handleToggleLiveSync = useCallback(() => {
+    const next = !liveSync;
+    setLiveSync(next);
+    setPreviewSnapshot({
+      profile: activeProfile,
+      materials,
+      lights,
+    });
+    showToast(
+      next
+        ? 'Live Sync: ON — preview updates live.'
+        : 'Live Sync: OFF — preview paused until Apply or Live Sync ON.',
+    );
+  }, [liveSync, activeProfile, materials, lights, showToast]);
+
   const handleApply = useCallback(() => {
     setProfileDirty(false);
-    showToast(`Applied settings (${activeProfileName}).`);
-  }, [activeProfileName, showToast]);
+    setPreviewSnapshot({
+      profile: activeProfile,
+      materials,
+      lights,
+    });
+    showToast('Applied settings to Preview.');
+  }, [activeProfile, materials, lights, showToast]);
 
   const showPreviewVisible = layout === 'split' || layout === 'preview';
   const showSettingsVisible = layout === 'split' || layout === 'settings';
@@ -998,13 +1028,12 @@ export default function App() {
           <div className="flex-1 min-h-0 relative flex flex-col">
             <Viewport3D
               ref={viewportRef}
-              profile={activeProfile}
-              materials={materials}
-              lights={lights}
+              profile={liveSync ? activeProfile : previewSnapshot.profile}
+              materials={liveSync ? materials : previewSnapshot.materials}
+              lights={liveSync ? lights : previewSnapshot.lights}
               activeSceneId={activeSceneId}
               scenes={CAMERA_PRESETS}
               pickMode={pickMode}
-              onSelectScene={handleSelectScene}
               onTogglePickMode={() => setPickMode((p) => !p)}
               onPickMaterial={handlePickMaterial}
               onRendererReady={handleRendererReady}
@@ -1027,10 +1056,29 @@ export default function App() {
               <div className="text-[13px] font-bold text-[#18181b] tracking-[-0.01em] truncate">
                 NEXA Render <span className="text-[#94a3b8] font-normal mx-1">|</span> Settings
               </div>
-              <div className="text-[11px] text-[#64748b] font-mono-num truncate">
-                {activeProfileName}
-                {profileDirty ? ' *' : ''}
-              </div>
+              <button
+                type="button"
+                onClick={handleToggleLiveSync}
+                aria-pressed={liveSync}
+                title={
+                  liveSync
+                    ? 'Live Sync is ON — click to pause live preview updates'
+                    : 'Live Sync is OFF — click to resume live preview updates'
+                }
+                className={`h-[24px] px-2.5 rounded-[5px] border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                  liveSync
+                    ? 'bg-[#f0fdf4] border-[#86efac] text-[#15803d] hover:bg-[#dcfce7]'
+                    : 'bg-[#f8fafc] border-[#cbd2dc] text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#18181b]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    liveSync ? 'bg-[#16a34a]' : 'bg-[#94a3b8]'
+                  }`}
+                />
+                <span>Live Sync: {liveSync ? 'ON' : 'OFF'}</span>
+              </button>
             </div>
 
             {/* Strictly 5 Horizontal Tabs */}
